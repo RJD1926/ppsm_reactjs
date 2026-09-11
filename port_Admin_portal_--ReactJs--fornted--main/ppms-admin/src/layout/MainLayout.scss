@@ -1,0 +1,43 @@
+@import '../styles/variables';
+
+.main-layout {
+  display: flex;
+  min-height: 100vh;
+  background-color: $light-bg;
+}
+
+.layout-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  margin-left: $sidebar-width;
+  transition: margin-left $transition-normal;
+  min-width: 0;
+  
+  &.collapsed-sidebar {
+    margin-left: $sidebar-collapsed-width;
+  }
+}
+
+.page-content {
+  flex: 1;
+  padding: 2rem;
+  overflow-y: auto;
+  height: calc(100vh - #{$header-height});
+}
+
+@media (max-width: $bp-tablet) {
+  .layout-content {
+    margin-left: 0;
+    &.collapsed-sidebar {
+      margin-left: 0;
+    }
+  }
+  
+  .sidebar {
+    transform: translateX(-100%);
+    &.collapsed {
+      transform: translateX(0);
+    }
+  }
+}

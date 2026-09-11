@@ -1,0 +1,555 @@
+@import '../../styles/base/variables';
+
+.ppms-registration-page {
+  min-height: 100vh;
+  width: 100vw;
+  background: #f1f5f9;
+  display: flex;
+
+  .reg-split-container {
+    display: flex;
+    width: 100%;
+    min-height: 100vh;
+
+    // Left Panel matching media_1788430690593.jpg
+    .reg-left-panel {
+      flex: 0.72;
+      background: #0d1e33; // Deep navy matching screenshot
+      color: #ffffff;
+      padding: 50px 40px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border-right: 1px solid rgba(255, 255, 255, 0.06);
+
+      .logo-card {
+        background: #ffffff;
+        border-radius: 16px;
+        padding: 24px 20px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
+        max-width: 300px;
+        margin: 0 auto;
+      }
+
+      .create-account-badge {
+        text-align: center;
+        margin: 36px 0;
+
+        .user-icon-circle {
+          width: 64px;
+          height: 64px;
+          border-radius: 50%;
+          background: #0ea5e9;
+          color: #ffffff;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 1.9rem;
+          margin: 0 auto 16px;
+          box-shadow: 0 8px 20px rgba(14, 165, 233, 0.35);
+        }
+
+        h2 {
+          font-size: 1.85rem;
+          font-weight: 800;
+          letter-spacing: -0.02em;
+        }
+
+        p {
+          font-size: 0.9rem;
+          color: rgba(255, 255, 255, 0.7);
+          margin-top: 4px;
+        }
+      }
+
+      .requirements-card {
+        background: rgba(14, 165, 233, 0.08);
+        border: 1px solid rgba(14, 165, 233, 0.3);
+        border-radius: 12px;
+        padding: 20px;
+
+        .req-title {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          color: #38bdf8;
+          font-weight: 700;
+          font-size: 0.9rem;
+          margin-bottom: 10px;
+
+          .info-icon {
+            font-size: 1.05rem;
+          }
+        }
+
+        ul {
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+          list-style: none;
+          padding: 0;
+
+          li {
+            font-size: 0.8rem;
+            color: rgba(255, 255, 255, 0.8);
+            line-height: 1.4;
+          }
+        }
+      }
+    }
+
+    // Right Panel matching media_1788430690593.jpg
+    .reg-right-panel {
+      flex: 1.28;
+      background: #ffffff;
+      padding: 40px 56px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+
+      .form-inner {
+        max-width: 760px;
+        width: 100%;
+        margin: 0 auto;
+
+        .form-header {
+          text-align: center;
+          margin-bottom: 24px;
+
+          h2 {
+            font-size: 1.95rem;
+            font-weight: 800;
+            color: #0b1a2e;
+            letter-spacing: -0.02em;
+          }
+          p {
+            font-size: 0.88rem;
+            color: #64748b;
+            margin-top: 4px;
+          }
+        }
+
+        .actual-registration-form {
+          display: flex;
+          flex-direction: column;
+          gap: 16px;
+
+          .form-row-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 18px;
+          }
+
+          .form-row-3 {
+            display: grid;
+            grid-template-columns: 1.2fr 0.9fr 1fr;
+            gap: 16px;
+          }
+
+          .input-field {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+
+            label {
+              font-size: 0.82rem;
+              font-weight: 600;
+              color: #1e293b;
+
+              .req {
+                color: #ef4444;
+              }
+            }
+
+            .input-wrap {
+              position: relative;
+              display: flex;
+              align-items: center;
+
+              .input-icon {
+                position: absolute;
+                left: 12px;
+                color: #94a3b8;
+                font-size: 1.05rem;
+                pointer-events: none;
+              }
+
+              input, select, textarea {
+                width: 100%;
+                padding: 10px 12px 10px 38px;
+                font-size: 0.9rem;
+                border: 1px solid #cbd5e1;
+                border-radius: 6px;
+                outline: none;
+                background: #ffffff;
+                color: #1e293b;
+                transition: border-color 0.15s ease, box-shadow 0.15s ease;
+
+                &:focus {
+                  border-color: #0284c7;
+                  box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.15);
+                }
+              }
+
+              textarea {
+                padding: 10px 12px;
+                resize: vertical;
+              }
+
+              &.select-wrap select {
+                padding-left: 12px;
+                cursor: pointer;
+              }
+            }
+
+            input[type='date'] {
+              padding-left: 12px;
+            }
+          }
+
+          .form-actions {
+            margin-top: 10px;
+
+            .submit-register-btn {
+              width: 100%;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              gap: 8px;
+              padding: 12px 20px;
+              background: #0284c7; // Blue button matching screenshot
+              color: #ffffff;
+              border: none;
+              border-radius: 6px;
+              font-weight: 700;
+              font-size: 0.95rem;
+              cursor: pointer;
+              transition: background 0.15s ease, transform 0.15s ease;
+
+              &:hover {
+                background: #0369a1;
+                transform: translateY(-1px);
+              }
+
+              &:disabled {
+                opacity: 0.7;
+                cursor: not-allowed;
+              }
+
+              .check-icon {
+                font-size: 1.15rem;
+              }
+            }
+          }
+
+          .login-redirect-link {
+            text-align: center;
+            font-size: 0.88rem;
+            color: #64748b;
+            margin-top: 8px;
+
+            a {
+              color: #0284c7;
+              font-weight: 700;
+              margin-left: 6px;
+              text-decoration: none;
+
+              &:hover {
+                text-decoration: underline;
+              }
+            }
+          }
+        }
+      }
+
+      // Digital Pass Screen with Acceptance & Rejection
+      .digital-pass-card-screen {
+        max-width: 650px;
+        width: 100%;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+        animation: fadeIn 0.3s ease-out;
+
+        .pass-issued-banner {
+          display: flex;
+          align-items: center;
+          gap: 14px;
+          background: #f0fdf4;
+          border: 1px solid #bbf7d0;
+          border-radius: 10px;
+          padding: 16px 20px;
+
+          .shield-icon {
+            font-size: 2rem;
+            color: #10b981;
+          }
+
+          h3 {
+            font-size: 1.1rem;
+            color: #166534;
+            font-weight: 800;
+          }
+          p {
+            font-size: 0.85rem;
+            color: #15803d;
+            margin-top: 2px;
+          }
+        }
+
+        .official-gate-pass-ticket {
+          background: #ffffff;
+          border: 2px solid #e2e8f0;
+          border-radius: 12px;
+          overflow: hidden;
+          box-shadow: 0 10px 25px rgba(0, 0, 0, 0.08);
+
+          &.pending {
+            border-color: #f59e0b;
+          }
+          &.approved {
+            border-color: #10b981;
+          }
+          &.rejected {
+            border-color: #ef4444;
+          }
+
+          .ticket-header {
+            background: #0d1e33;
+            color: #ffffff;
+            padding: 14px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+
+            .ticket-brand {
+              display: flex;
+              flex-direction: column;
+
+              strong {
+                font-size: 0.95rem;
+                letter-spacing: 0.04em;
+              }
+              span {
+                font-size: 0.75rem;
+                color: #94a3b8;
+              }
+            }
+          }
+
+          .ticket-body {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            padding: 20px;
+
+            .ticket-col {
+              display: flex;
+              flex-direction: column;
+              gap: 10px;
+
+              .meta-line {
+                display: flex;
+                flex-direction: column;
+                gap: 2px;
+
+                .lbl {
+                  font-size: 0.75rem;
+                  font-weight: 700;
+                  color: #64748b;
+                  text-transform: uppercase;
+                }
+                .val {
+                  font-size: 0.9rem;
+                  color: #0b1a2e;
+                  font-weight: 600;
+
+                  &.pass-no-val {
+                    font-family: monospace;
+                    font-size: 1.25rem;
+                    color: #0284c7;
+                    font-weight: 800;
+                  }
+                  &.status-bold {
+                    font-weight: 800;
+                  }
+                }
+              }
+            }
+          }
+
+          .ticket-rejection-alert {
+            background: #fef2f2;
+            color: #991b1b;
+            padding: 10px 20px;
+            font-size: 0.85rem;
+            border-top: 1px solid #fee2e2;
+          }
+
+          .ticket-guard-test-bar {
+            background: #f8fafc;
+            border-top: 1px solid #e2e8f0;
+            padding: 14px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+
+            .test-lbl {
+              font-size: 0.85rem;
+              font-weight: 700;
+              color: #475569;
+            }
+
+            .test-btns {
+              display: flex;
+              align-items: center;
+              gap: 10px;
+
+              .btn-pass-accept {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                padding: 7px 14px;
+                background: #10b981;
+                color: #ffffff;
+                border: none;
+                border-radius: 6px;
+                font-size: 0.85rem;
+                font-weight: 700;
+                cursor: pointer;
+
+                &:hover {
+                  background: #059669;
+                }
+              }
+
+              .btn-pass-reject {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                padding: 7px 14px;
+                background: #ef4444;
+                color: #ffffff;
+                border: none;
+                border-radius: 6px;
+                font-size: 0.85rem;
+                font-weight: 700;
+                cursor: pointer;
+
+                &:hover {
+                  background: #dc2626;
+                }
+              }
+
+              .status-confirmed {
+                font-size: 0.88rem;
+                font-weight: 700;
+
+                &.approved {
+                  color: #15803d;
+                }
+                &.rejected {
+                  color: #dc2626;
+                }
+              }
+            }
+          }
+        }
+
+        .pass-actions-row {
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+
+          .btn-goto-guard {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 12px;
+            background: #0284c7;
+            color: #ffffff;
+            border: none;
+            border-radius: 6px;
+            font-size: 0.95rem;
+            font-weight: 700;
+            cursor: pointer;
+
+            &:hover {
+              background: #0369a1;
+            }
+          }
+
+          .btn-register-another {
+            width: 100%;
+            padding: 10px;
+            background: #ffffff;
+            color: #0b1a2e;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+
+            &:hover {
+              background: #f1f5f9;
+            }
+          }
+
+          .btn-goto-login {
+            width: 100%;
+            padding: 8px;
+            background: transparent;
+            color: #64748b;
+            border: none;
+            font-size: 0.88rem;
+            cursor: pointer;
+
+            &:hover {
+              color: #0b1a2e;
+              text-decoration: underline;
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+// Responsive
+@media (max-width: $breakpoint-lg) {
+  .ppms-registration-page .reg-split-container {
+    flex-direction: column;
+
+    .reg-left-panel {
+      padding: 30px 20px;
+      .logo-card {
+        padding: 16px;
+        max-width: 240px;
+      }
+    }
+
+    .reg-right-panel {
+      padding: 30px 20px;
+
+      .form-inner .actual-registration-form {
+        .form-row-2, .form-row-3 {
+          grid-template-columns: 1fr;
+        }
+      }
+    }
+  }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}

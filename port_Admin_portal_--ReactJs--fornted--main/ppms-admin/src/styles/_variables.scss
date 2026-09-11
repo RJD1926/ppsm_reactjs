@@ -1,0 +1,47 @@
+/* _variables.scss */
+
+// Colors based on Maritime / Smart Port Theme
+$primary-color: #0B3C5D;
+$secondary-color: #328CC1;
+$accent-color: #5BC0BE;
+$light-bg: #F5F7FA;
+$dark-bg: #1B263B;
+
+// Text Colors
+$text-dark: #333333;
+$text-light: #F5F7FA;
+$text-muted: #888888;
+
+// Status Colors
+$status-pending: #f59e0b;
+$status-approved: #10b981;
+$status-rejected: #ef4444;
+
+// Spacing & Layout
+$sidebar-width: 260px;
+$sidebar-collapsed-width: 80px;
+$header-height: 70px;
+
+// Border Radius
+$border-radius-sm: 4px;
+$border-radius-md: 8px;
+$border-radius-lg: 16px;
+$border-radius-xl: 24px;
+$border-radius-full: 9999px;
+
+// Shadows (Glassmorphism inspired)
+$shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+$shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+$shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+$shadow-glass: 0 8px 32px 0 rgba(31, 38, 135, 0.15);
+
+// Transitions
+$transition-fast: 0.2s ease-in-out;
+$transition-normal: 0.3s ease-in-out;
+$transition-slow: 0.5s ease-in-out;
+
+// Breakpoints
+$bp-mobile: 480px;
+$bp-tablet: 768px;
+$bp-desktop: 1024px;
+$bp-wide: 1200px;

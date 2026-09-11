@@ -1,0 +1,19 @@
+@import '../../styles/variables';
+@import '../../styles/mixins';
+
+.glass-card {
+  @include glass-panel;
+  padding: 1.5rem;
+  
+  .card-title {
+    margin-bottom: 1rem;
+    font-size: 1.25rem;
+    color: $primary-color;
+    border-bottom: 1px solid rgba($primary-color, 0.1);
+    padding-bottom: 0.5rem;
+  }
+
+  .card-content {
+    color: $text-dark;
+  }
+}

@@ -1,0 +1,48 @@
+/* _mixins.scss */
+@import 'variables';
+
+// Glassmorphism effect
+@mixin glass-panel {
+  background: rgba(255, 255, 255, 0.7);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  box-shadow: $shadow-glass;
+  border-radius: $border-radius-lg;
+}
+
+@mixin glass-panel-dark {
+  background: rgba(27, 38, 59, 0.8);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: $shadow-glass;
+  border-radius: $border-radius-lg;
+}
+
+// Flexbox utilities
+@mixin flex-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@mixin flex-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+@mixin flex-column {
+  display: flex;
+  flex-direction: column;
+}
+
+// Hover effects
+@mixin hover-lift {
+  transition: transform $transition-fast, box-shadow $transition-fast;
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: $shadow-md;
+  }
+}

@@ -1,0 +1,146 @@
+@import '../../styles/base/variables';
+
+.ppms-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-family: $font-heading;
+  font-weight: 600;
+  border-radius: $border-radius-md;
+  border: 1px solid transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  user-select: none;
+  transition: all $transition-fast;
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    pointer-events: none;
+  }
+
+  &.btn-block {
+    width: 100%;
+  }
+
+  .btn-icon {
+    font-size: 1.15em;
+  }
+
+  // Sizes
+  &.btn-sm {
+    padding: 6px 14px;
+    font-size: 0.82rem;
+    border-radius: $border-radius-sm;
+  }
+
+  &.btn-md {
+    padding: 10px 20px;
+    font-size: 0.92rem;
+  }
+
+  &.btn-lg {
+    padding: 14px 28px;
+    font-size: 1.05rem;
+    border-radius: $border-radius-lg;
+  }
+
+  // Variants
+  &.btn-primary {
+    background: $primary-color;
+    color: #ffffff;
+    box-shadow: 0 4px 14px rgba(11, 60, 93, 0.25);
+
+    &:hover {
+      background: lighten(#0B3C5D, 8%);
+      transform: translateY(-1px);
+      box-shadow: 0 6px 18px rgba(11, 60, 93, 0.35);
+    }
+    &:active {
+      transform: translateY(0);
+    }
+  }
+
+  &.btn-secondary {
+    background: $secondary-color;
+    color: #ffffff;
+    box-shadow: 0 4px 14px rgba(50, 140, 193, 0.3);
+
+    &:hover {
+      background: darken(#328CC1, 8%);
+      transform: translateY(-1px);
+    }
+  }
+
+  &.btn-teal {
+    background: $accent-color;
+    color: #0B3C5D;
+    font-weight: 700;
+    box-shadow: 0 4px 14px rgba(91, 192, 190, 0.35);
+
+    &:hover {
+      background: lighten(#5BC0BE, 6%);
+      transform: translateY(-1px);
+    }
+  }
+
+  &.btn-outline {
+    background: transparent;
+    color: $primary-color;
+    border-color: rgba(11, 60, 93, 0.35);
+
+    &:hover {
+      background: rgba(11, 60, 93, 0.06);
+      border-color: $primary-color;
+    }
+  }
+
+  &.btn-glass {
+    background: rgba(255, 255, 255, 0.2);
+    color: #ffffff;
+    backdrop-filter: blur(8px);
+    border-color: rgba(255, 255, 255, 0.3);
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.3);
+      border-color: rgba(255, 255, 255, 0.5);
+    }
+  }
+
+  &.btn-success {
+    background: $success;
+    color: #ffffff;
+    box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+
+    &:hover {
+      background: darken(#10B981, 6%);
+    }
+  }
+
+  &.btn-danger {
+    background: $danger;
+    color: #ffffff;
+    box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
+
+    &:hover {
+      background: darken(#EF4444, 6%);
+    }
+  }
+
+  .btn-spinner {
+    width: 16px;
+    height: 16px;
+    border: 2px solid rgba(255, 255, 255, 0.3);
+    border-top-color: #ffffff;
+    border-radius: 50%;
+    animation: btn-spin 0.6s linear infinite;
+  }
+}
+
+@keyframes btn-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

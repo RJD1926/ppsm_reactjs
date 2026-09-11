@@ -1,0 +1,102 @@
+@import '../../../styles/base/variables';
+
+.profile-page {
+  padding: 30px;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.profile-container {
+  display: flex;
+  gap: 30px;
+  
+  @media (max-width: 900px) {
+    flex-direction: column;
+  }
+}
+
+.profile-card {
+  width: 350px;
+  background: $white;
+  border-radius: $border-radius-lg;
+  padding: 40px 30px;
+  text-align: center;
+  box-shadow: $box-shadow;
+
+  @media (max-width: 900px) {
+    width: 100%;
+  }
+
+  .profile-header {
+    margin-bottom: 30px;
+    padding-bottom: 30px;
+    border-bottom: 1px solid #eee;
+
+    .avatar {
+      width: 100px;
+      height: 100px;
+      background: rgba(11, 60, 93, 0.1);
+      border-radius: 50%;
+      margin: 0 auto 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: $primary-color;
+      font-size: 40px;
+    }
+
+    h2 { font-size: 1.6rem; color: $dark-text; margin-bottom: 5px; }
+    .role { color: #666; font-size: 1rem; margin-bottom: 15px; }
+    
+    .status {
+      display: inline-block; padding: 5px 15px; border-radius: 20px; font-size: 0.85rem; font-weight: 600;
+      &.active { background: rgba(42, 157, 143, 0.1); color: $success; }
+    }
+  }
+
+  .profile-details {
+    .detail-row {
+      display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid #f9f9f9;
+      &:last-child { border: none; }
+      
+      .label { color: #888; font-size: 0.9rem; }
+      .value { font-weight: 600; color: $dark-text; font-size: 0.95rem; }
+    }
+  }
+}
+
+.profile-settings {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+
+  .settings-panel {
+    background: $white;
+    border-radius: $border-radius-lg;
+    padding: 30px;
+    box-shadow: $box-shadow;
+
+    .panel-header {
+      display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; padding-bottom: 15px; border-bottom: 1px solid #eee;
+      h3 { color: $primary-color; font-size: 1.2rem; }
+      .edit-btn { padding: 6px 15px; font-size: 0.85rem; }
+    }
+
+    .info-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 25px;
+
+      .info-item {
+        display: flex; align-items: flex-start; gap: 15px;
+        .icon { color: $accent-color; font-size: 18px; margin-top: 2px; }
+        label { display: block; font-size: 0.85rem; color: #888; margin-bottom: 5px; font-weight: 600; }
+        p { color: $dark-text; font-weight: 500; }
+      }
+    }
+
+    .security-actions {
+      p { color: #666; margin-bottom: 20px; }
+      .btn { padding: 12px 25px; }
+    }
+  }
+}

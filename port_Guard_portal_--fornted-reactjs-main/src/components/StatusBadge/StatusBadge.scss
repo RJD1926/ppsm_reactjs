@@ -1,0 +1,107 @@
+@import '../../styles/base/variables';
+
+.ppms-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: $border-radius-full;
+  font-weight: 600;
+  font-size: 0.78rem;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  transition: all $transition-fast;
+
+  .badge-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+  }
+
+  &.size-sm {
+    padding: 2px 7px;
+    font-size: 0.7rem;
+    .badge-dot {
+      width: 5px;
+      height: 5px;
+    }
+  }
+
+  &.size-lg {
+    padding: 6px 14px;
+    font-size: 0.88rem;
+    .badge-dot {
+      width: 8px;
+      height: 8px;
+    }
+  }
+
+  // Status variants
+  &.badge-approved {
+    background-color: rgba(16, 185, 129, 0.12);
+    color: #059669;
+    border: 1px solid rgba(16, 185, 129, 0.25);
+    .badge-dot {
+      background-color: #10B981;
+      box-shadow: 0 0 6px rgba(16, 185, 129, 0.6);
+    }
+  }
+
+  &.badge-active {
+    background-color: rgba(59, 130, 246, 0.12);
+    color: #2563EB;
+    border: 1px solid rgba(59, 130, 246, 0.25);
+    .badge-dot {
+      background-color: #3B82F6;
+      box-shadow: 0 0 8px rgba(59, 130, 246, 0.8);
+      animation: pulse-dot 1.8s infinite ease-in-out;
+    }
+  }
+
+  &.badge-pending {
+    background-color: rgba(245, 158, 11, 0.12);
+    color: #D97706;
+    border: 1px solid rgba(245, 158, 11, 0.25);
+    .badge-dot {
+      background-color: #F59E0B;
+    }
+  }
+
+  &.badge-rejected {
+    background-color: rgba(239, 68, 68, 0.12);
+    color: #DC2626;
+    border: 1px solid rgba(239, 68, 68, 0.25);
+    .badge-dot {
+      background-color: #EF4444;
+    }
+  }
+
+  &.badge-used {
+    background-color: rgba(100, 116, 139, 0.12);
+    color: #475569;
+    border: 1px solid rgba(100, 116, 139, 0.25);
+    .badge-dot {
+      background-color: #64748B;
+    }
+  }
+
+  &.badge-expired {
+    background-color: rgba(156, 163, 175, 0.15);
+    color: #6B7280;
+    border: 1px solid rgba(156, 163, 175, 0.3);
+    .badge-dot {
+      background-color: #9CA3AF;
+    }
+  }
+}
+
+@keyframes pulse-dot {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.4);
+    opacity: 0.6;
+  }
+}

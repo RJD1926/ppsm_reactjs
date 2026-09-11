@@ -1,0 +1,141 @@
+@import '../../../styles/base/variables';
+
+.check-history-page {
+  padding: 30px;
+  max-width: 1400px;
+  margin: 0 auto;
+
+  .page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    margin-bottom: 30px;
+
+    h1 { color: $primary-color; font-size: 2rem; margin-bottom: 5px; }
+    p { color: #666; }
+
+    .header-actions {
+      display: flex;
+      gap: 15px;
+
+      .search-bar {
+        position: relative;
+        width: 300px;
+
+        .icon { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: #888; }
+        
+        input {
+          width: 100%;
+          padding: 12px 15px 12px 40px;
+          border: 1px solid #ddd;
+          border-radius: $border-radius-sm;
+          font-family: $font-primary;
+          transition: border-color 0.3s;
+          
+          &:focus { border-color: $secondary-color; outline: none; box-shadow: 0 0 0 3px rgba(50, 140, 193, 0.1); }
+        }
+      }
+
+      .filter-btn { padding: 10px 20px; border: 1px solid #ddd; color: #555; }
+    }
+  }
+
+  .history-table-container {
+    background: $white;
+    border-radius: $border-radius-md;
+    box-shadow: $box-shadow;
+    overflow-x: auto;
+    margin-bottom: 30px;
+  }
+
+  .history-table {
+    width: 100%;
+    border-collapse: collapse;
+    white-space: nowrap;
+
+    th, td {
+      padding: 16px 20px;
+      text-align: left;
+      border-bottom: 1px solid #f0f0f0;
+    }
+
+    th {
+      background: #f8f9fa;
+      font-weight: 600;
+      color: #666;
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    td {
+      color: $dark-text;
+      font-size: 0.95rem;
+
+      strong { color: $primary-color; }
+    }
+
+    tbody tr {
+      transition: background 0.2s;
+      &:hover { background: #fafbfc; }
+    }
+
+    .time-badge {
+      padding: 5px 10px;
+      border-radius: 4px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      font-family: monospace;
+
+      &.in { background: rgba(42, 157, 143, 0.1); color: $success; }
+      &.out { background: rgba(233, 196, 106, 0.15); color: #b08935; }
+      &.empty { background: transparent; color: #ccc; }
+    }
+
+    .status-badge {
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      font-weight: 600;
+
+      &.status-completed { background: rgba(42, 157, 143, 0.1); color: $success; }
+      &.status-inside-port { background: rgba(50, 140, 193, 0.1); color: $secondary-color; }
+      &.status-denied-entry { background: rgba(230, 57, 70, 0.1); color: $danger; }
+    }
+
+    .view-btn {
+      background: transparent;
+      border: none;
+      color: $secondary-color;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      padding: 5px 10px;
+      border-radius: 4px;
+      transition: background 0.2s;
+
+      &:hover { background: rgba(50, 140, 193, 0.1); }
+    }
+
+    .no-results {
+      text-align: center;
+      padding: 40px;
+      color: #888;
+      font-style: italic;
+    }
+  }
+
+  .pagination {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 20px;
+    
+    span { color: #666; font-size: 0.9rem; }
+    
+    .btn { padding: 8px 20px; border: 1px solid #ddd; color: #555; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  }
+}

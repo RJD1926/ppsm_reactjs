@@ -1,0 +1,357 @@
+@import '../../styles/base/variables';
+
+.ppms-guard-layout {
+  display: flex;
+  min-height: 100vh;
+  width: 100%;
+  background-color: #eaf1f7;
+  position: relative;
+
+  .guard-backdrop {
+    display: none;
+  }
+
+  // Smooth Hover-Activated Slidebar (Long & Non-Stuck)
+  .guard-sidebar {
+    width: 74px; // Default compact icon rail
+    background: #0d1726; // Exact deep navy tone from screenshots
+    color: #ffffff;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    height: 100vh;
+    z-index: 200; // Floats above content smoothly
+    transition: width 0.28s cubic-bezier(0.4, 0, 0.2, 1),
+      box-shadow 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+    overflow-y: auto;
+    overflow-x: hidden;
+    box-shadow: 4px 0 15px rgba(0, 0, 0, 0.15);
+
+    // Slim scrollbar
+    &::-webkit-scrollbar {
+      width: 4px;
+    }
+    &::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.15);
+      border-radius: 4px;
+    }
+
+    .sidebar-top-block {
+      display: flex;
+      flex-direction: column;
+
+      // Header with Logo & Pin Button
+      .sidebar-header {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px 12px 20px 12px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        position: relative;
+        min-height: 80px;
+
+        .sidebar-pin-toggle {
+          position: absolute;
+          right: 12px;
+          top: 28px;
+          display: none;
+          align-items: center;
+          justify-content: center;
+          width: 26px;
+          height: 26px;
+          border-radius: 6px;
+          background: rgba(255, 255, 255, 0.08);
+          color: #94a3b8;
+          font-size: 0.95rem;
+          border: 1px solid rgba(255, 255, 255, 0.1);
+          cursor: pointer;
+          transition: all 0.15s ease;
+
+          &:hover {
+            background: #10b981;
+            color: #ffffff;
+            border-color: #10b981;
+          }
+
+          &.pinned {
+            background: #10b981;
+            color: #ffffff;
+            border-color: #10b981;
+          }
+        }
+
+        .sidebar-close-btn {
+          display: none;
+          color: #ffffff;
+          font-size: 1.3rem;
+          margin-left: auto;
+        }
+      }
+
+      // Nav Menu matching media_1788429187234.jpg
+      .guard-nav-menu {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 16px 0;
+
+        .nav-link-item {
+          display: flex;
+          align-items: center;
+          gap: 14px;
+          padding: 14px 24px;
+          font-size: 0.98rem;
+          font-weight: 500;
+          color: rgba(255, 255, 255, 0.88);
+          transition: all $transition-fast;
+          position: relative;
+          text-decoration: none;
+          white-space: nowrap;
+
+          .nav-icon {
+            font-size: 1.28rem;
+            color: rgba(255, 255, 255, 0.88);
+            flex-shrink: 0;
+          }
+
+          .nav-text {
+            white-space: nowrap;
+            opacity: 0;
+            max-width: 0;
+            overflow: hidden;
+            transition: opacity 0.22s ease, max-width 0.25s ease;
+          }
+
+          &:hover {
+            background: rgba(255, 255, 255, 0.08);
+            color: #ffffff;
+
+            .nav-icon {
+              color: #ffffff;
+            }
+          }
+
+          // Active Emerald Green Pill
+          &.active {
+            background: #10b981; // Bright emerald green
+            color: #ffffff;
+            font-weight: 700;
+            border-radius: 0 10px 10px 0;
+
+            .nav-icon {
+              color: #ffffff;
+            }
+          }
+        }
+      }
+    }
+
+    // Bottom Red Logout Button
+    .sidebar-bottom-block {
+      padding: 20px 14px 28px 14px;
+      margin-top: auto;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+
+      .red-logout-btn {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        padding: 11px 16px;
+        background: #ef4444; // Signature red button from screenshot
+        color: #ffffff;
+        border: none;
+        border-radius: 8px;
+        font-weight: 700;
+        font-size: 0.94rem;
+        cursor: pointer;
+        transition: all $transition-fast;
+        box-shadow: 0 4px 12px rgba(239, 68, 68, 0.28);
+        overflow: hidden;
+        white-space: nowrap;
+
+        .logout-icon {
+          font-size: 1.15rem;
+          flex-shrink: 0;
+        }
+
+        .logout-text {
+          opacity: 0;
+          max-width: 0;
+          overflow: hidden;
+          transition: opacity 0.2s ease, max-width 0.25s ease;
+        }
+
+        &:hover {
+          background: #dc2626;
+          transform: translateY(-1px);
+          box-shadow: 0 6px 16px rgba(220, 38, 38, 0.38);
+        }
+
+        &:active {
+          transform: translateY(0);
+        }
+      }
+    }
+
+    // WHEN HOVERED OR EXPANDED: Slides out to full long width!
+    &.expanded,
+    &:hover {
+      width: 260px;
+      box-shadow: 12px 0 35px rgba(0, 0, 0, 0.4);
+
+      .sidebar-top-block {
+        .sidebar-header {
+          padding: 28px 20px 24px 20px;
+          justify-content: center;
+
+          .sidebar-pin-toggle {
+            display: flex;
+          }
+        }
+
+        .guard-nav-menu {
+          .nav-link-item {
+            padding: 14px 24px;
+            margin-right: 14px;
+
+            .nav-text {
+              opacity: 1;
+              max-width: 180px;
+            }
+          }
+        }
+      }
+
+      .sidebar-bottom-block {
+        padding: 24px 18px 32px 18px;
+
+        .red-logout-btn {
+          padding: 12px 20px;
+
+          .logout-text {
+            opacity: 1;
+            max-width: 120px;
+          }
+        }
+      }
+    }
+  }
+
+  // Main Content Area - Stable, perfectly sized, never stuck
+  .guard-main-wrapper {
+    margin-left: 74px; // Matches compact sidebar width
+    width: calc(100% - 74px);
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    background-color: #eaf1f7;
+    overflow-x: hidden;
+    transition: margin-left 0.28s ease, width 0.28s ease;
+
+    &.offset-pinned {
+      margin-left: 260px;
+      width: calc(100% - 260px);
+    }
+
+    .mobile-header-bar {
+      display: none;
+      align-items: center;
+      gap: 14px;
+      padding: 14px 20px;
+      background: #0d1726;
+      color: #ffffff;
+
+      .menu-toggle-btn {
+        color: #ffffff;
+        font-size: 1.4rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .mobile-title {
+        font-family: $font-heading;
+        font-weight: 800;
+        font-size: 1.15rem;
+        letter-spacing: 0.02em;
+      }
+    }
+
+    .guard-content-body {
+      flex: 1;
+      padding: 30px 40px;
+      width: 100%;
+      margin: 0 auto;
+    }
+  }
+}
+
+// Mobile Responsive
+@media (max-width: $breakpoint-lg) {
+  .ppms-guard-layout {
+    .guard-backdrop {
+      display: block;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.6);
+      z-index: 199;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity $transition-normal;
+    }
+
+    .guard-sidebar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      transform: translateX(-100%);
+      width: 260px !important;
+      z-index: 200;
+
+      &.open {
+        transform: translateX(0);
+        & + .guard-backdrop {
+          opacity: 1;
+          pointer-events: auto;
+        }
+      }
+
+      .sidebar-top-block .sidebar-header {
+        .sidebar-pin-toggle {
+          display: none !important;
+        }
+
+        .sidebar-close-btn {
+          display: block;
+        }
+      }
+
+      .nav-text,
+      .logout-text {
+        opacity: 1 !important;
+        max-width: 180px !important;
+      }
+    }
+
+    .guard-main-wrapper {
+      margin-left: 0 !important;
+      width: 100% !important;
+
+      .mobile-header-bar {
+        display: flex;
+      }
+
+      .guard-content-body {
+        padding: 20px 16px;
+      }
+    }
+  }
+}

@@ -1,0 +1,155 @@
+@import '../../../styles/base/variables';
+
+.register-page {
+  height: 100vh;
+  width: 100%;
+  overflow: hidden;
+  background: $light-bg;
+
+  .split-layout {
+    display: flex;
+    height: 100%;
+
+    @media (max-width: 900px) {
+      flex-direction: column;
+      overflow-y: auto;
+    }
+  }
+
+  .layout-left {
+    flex: 1;
+    position: relative;
+    background: linear-gradient(135deg, $primary-color, $dark-text);
+    /* Placeholder for the maritime image requested */
+    background-image: url('https://images.unsplash.com/photo-1577700584485-64584e031024?auto=format&fit=crop&q=80');
+    background-size: cover;
+    background-position: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 40px;
+
+    @media (max-width: 900px) {
+      min-height: 300px;
+      flex: none;
+    }
+
+    .overlay {
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: linear-gradient(to right, rgba(11, 60, 93, 0.9), rgba(50, 140, 193, 0.7));
+    }
+
+    .branding {
+      position: relative;
+      z-index: 2;
+      color: $white;
+      max-width: 400px;
+      
+      .brand-logo { margin-bottom: 30px; .logo-text { color: $white; } }
+      h1 { font-size: 2.5rem; margin-bottom: 20px; font-weight: 700; line-height: 1.2; }
+      p { font-size: 1.1rem; opacity: 0.8; line-height: 1.6; }
+    }
+  }
+
+  .layout-right {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 40px;
+    background: $white;
+    overflow-y: auto;
+
+    .form-container {
+      width: 100%;
+      max-width: 550px;
+    }
+  }
+
+  .form-header {
+    text-align: center;
+    margin-bottom: 40px;
+
+    h2 { color: $primary-color; font-size: 2rem; margin-bottom: 10px; }
+    p { color: #666; font-size: 1.1rem; }
+  }
+
+  .register-form {
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+
+      @media (max-width: 600px) {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .input-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+
+      &.full-width { grid-column: 1 / -1; }
+
+      label { font-size: 0.9rem; font-weight: 600; color: #444; }
+
+      .input-wrapper {
+        position: relative;
+
+        .icon { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: #aaa; }
+        
+        &.textarea-wrapper .icon { top: 20px; transform: none; }
+
+        input, textarea {
+          width: 100%;
+          padding: 14px 15px 14px 45px;
+          border: 1px solid #ddd;
+          border-radius: $border-radius-sm;
+          font-family: $font-primary;
+          font-size: 0.95rem;
+          color: $dark-text;
+          transition: all 0.3s;
+
+          &:focus { border-color: $secondary-color; outline: none; box-shadow: 0 0 0 3px rgba(50, 140, 193, 0.1); }
+          &::placeholder { color: #ccc; }
+        }
+
+        textarea { resize: vertical; }
+      }
+    }
+
+    .submit-btn { width: 100%; padding: 16px; font-size: 1.1rem; margin-top: 30px; border-radius: $border-radius-md; }
+  }
+
+  .form-footer {
+    text-align: center;
+    margin-top: 30px;
+    color: #666;
+    a { color: $secondary-color; font-weight: 600; &:hover { text-decoration: underline; } }
+  }
+
+  .success-message {
+    text-align: center;
+    padding: 40px 20px;
+    
+    .success-icon { font-size: 80px; color: $success; margin-bottom: 20px; }
+    h2 { color: $dark-text; font-size: 2rem; margin-bottom: 15px; }
+    p { color: #666; font-size: 1.1rem; margin-bottom: 30px; }
+
+    .request-code-box {
+      background: #f8f9fa;
+      border: 2px dashed #ccc;
+      padding: 25px;
+      border-radius: $border-radius-md;
+      margin-bottom: 20px;
+
+      span { display: block; color: #888; font-size: 0.9rem; text-transform: uppercase; margin-bottom: 10px; font-weight: 600; }
+      strong { display: block; font-size: 2.5rem; color: $primary-color; letter-spacing: 2px; }
+    }
+
+    .instruction { font-size: 0.95rem; color: $accent-color; font-weight: 500; }
+    .mt-4 { margin-top: 40px; }
+  }
+}

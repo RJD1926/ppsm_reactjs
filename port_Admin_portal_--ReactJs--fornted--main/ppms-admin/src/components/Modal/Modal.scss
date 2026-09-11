@@ -1,0 +1,77 @@
+@import '../../styles/variables';
+
+.modal-overlay {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 1rem;
+}
+
+.modal-backdrop {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(4px);
+}
+
+.modal-content {
+  position: relative;
+  width: 100%;
+  max-width: 500px;
+  background: $light-bg;
+  border-radius: $border-radius-lg;
+  box-shadow: $shadow-glass;
+  z-index: 1001;
+  overflow: hidden;
+  
+  .modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1.5rem;
+    border-bottom: 1px solid rgba(0,0,0,0.1);
+    
+    h3 { margin: 0; font-size: 1.25rem; color: $primary-color; }
+    
+    .close-btn {
+      font-size: 1.5rem;
+      color: $text-muted;
+      &:hover { color: $status-rejected; }
+    }
+  }
+  
+  .modal-body {
+    padding: 1.5rem;
+    
+    .form-group {
+      margin-bottom: 1rem;
+      label { display: block; margin-bottom: 0.5rem; font-weight: 500; font-size: 0.9rem; }
+      input, select {
+        width: 100%;
+        padding: 0.75rem;
+        border: 1px solid rgba(0,0,0,0.1);
+        border-radius: $border-radius-md;
+        font-family: inherit;
+      }
+    }
+    
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 1rem;
+      margin-top: 2rem;
+    }
+  }
+}
+
+body.dark-mode .modal-content {
+  background: #1e293b;
+  border: 1px solid rgba(255,255,255,0.1);
+  .modal-header { border-color: rgba(255,255,255,0.1); h3 { color: #5BC0BE; } }
+  .modal-body .form-group {
+    input, select { background: #0f172a; color: white; border-color: rgba(255,255,255,0.2); }
+  }
+}

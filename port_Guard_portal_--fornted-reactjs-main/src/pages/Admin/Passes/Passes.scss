@@ -1,0 +1,176 @@
+@import '../../../styles/base/variables';
+
+.ppms-passes-page {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+
+  .page-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+
+    h2 {
+      font-size: 1.8rem;
+      font-weight: 800;
+      color: $primary-color;
+      letter-spacing: -0.02em;
+    }
+    p {
+      font-size: 0.9rem;
+      color: $muted-text;
+    }
+  }
+
+  .registry-tools {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+
+    .status-chips {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+
+      .status-chip {
+        padding: 5px 10px;
+        border-radius: $border-radius-full;
+        font-size: 0.72rem;
+        font-weight: 700;
+        background: #f1f5f9;
+        color: $muted-text;
+        transition: all $transition-fast;
+
+        &:hover {
+          background: #e2e8f0;
+          color: $dark-text;
+        }
+
+        &.active {
+          background: $primary-color;
+          color: #ffffff;
+        }
+      }
+    }
+  }
+
+  .client-meta {
+    display: flex;
+    flex-direction: column;
+    strong {
+      font-weight: 600;
+      color: $dark-text;
+    }
+    .company {
+      font-size: 0.75rem;
+      color: $secondary-color;
+    }
+  }
+
+  .type-tag {
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: $dark-text;
+  }
+
+  .validity-date {
+    font-size: 0.82rem;
+    color: $muted-text;
+  }
+
+  .timestamp {
+    font-size: 0.8rem;
+    font-weight: 600;
+    padding: 2px 6px;
+    border-radius: 4px;
+
+    &.check-in {
+      background: rgba(16, 185, 129, 0.12);
+      color: #059669;
+    }
+    &.check-out {
+      background: rgba(100, 116, 139, 0.12);
+      color: #475569;
+    }
+  }
+
+  .empty-dash {
+    color: #cbd5e1;
+  }
+
+  .pass-full-details-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+
+    .item {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+
+      &.full {
+        grid-column: 1 / -1;
+      }
+
+      .lbl {
+        font-size: 0.75rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        color: $muted-text;
+      }
+
+      .val {
+        font-size: 0.95rem;
+        font-weight: 600;
+        color: $dark-text;
+
+        &.time {
+          color: $secondary-color;
+        }
+      }
+
+      .purpose-box {
+        font-size: 0.88rem;
+        color: $dark-text;
+        background: #f8fafc;
+        padding: 12px;
+        border-radius: 8px;
+        border: 1px solid $border-color;
+      }
+
+      &.reject-box {
+        background: #fee2e2;
+        padding: 12px;
+        border-radius: 8px;
+        border: 1px solid #fca5a5;
+        .lbl { color: #b91c1c; }
+        p { color: #991b1b; font-size: 0.88rem; }
+      }
+    }
+  }
+}
+
+body[data-theme='dark'] {
+  .ppms-passes-page {
+    .page-header h2 { color: #f8fafc; }
+    .registry-tools .status-chips .status-chip {
+      background: #1e293b;
+      color: #94a3b8;
+      &.active { background: $secondary-color; color: #ffffff; }
+    }
+    .client-meta strong { color: #f8fafc; }
+    .type-tag { color: #cbd5e1; }
+    .pass-full-details-grid .item {
+      .val { color: #f1f5f9; }
+      .purpose-box {
+        background: #0f172a;
+        border-color: #334155;
+        color: #e2e8f0;
+      }
+    }
+  }
+}

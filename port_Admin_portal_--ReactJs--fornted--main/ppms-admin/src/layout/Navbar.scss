@@ -1,0 +1,220 @@
+@import '../styles/variables';
+
+.navbar {
+  height: $header-height;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 2rem;
+  background: white;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+  box-shadow: $shadow-sm;
+  z-index: 9999;
+  position: relative;
+
+  .navbar-left {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    
+    .menu-toggle {
+      background: none;
+      border: none;
+      font-size: 1.5rem;
+      color: $text-dark;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      padding: 0.5rem;
+      border-radius: $border-radius-sm;
+      transition: background $transition-fast;
+      
+      &:hover {
+        background: rgba(0, 0, 0, 0.05);
+      }
+    }
+    
+    .search-bar {
+      display: flex;
+      align-items: center;
+      background: white;
+      border-radius: 9999px;
+      padding: 0.5rem 1rem;
+      width: 350px;
+      border: 1px solid #38bdf8;
+      transition: all $transition-fast;
+      
+      &:focus-within {
+        border-color: #0284c7;
+        box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.1);
+      }
+      
+      .search-icon {
+        color: #94a3b8;
+        font-size: 1.25rem;
+        margin-right: 0.5rem;
+      }
+      
+      input {
+        border: none;
+        background: transparent;
+        outline: none;
+        width: 100%;
+        color: $text-dark;
+        font-size: 0.95rem;
+        
+        &::placeholder {
+          color: #94a3b8;
+        }
+      }
+    }
+  }
+
+  .navbar-right {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+
+    .calendar-display {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: #f8fafc;
+      padding: 0.5rem 1rem;
+      border-radius: $border-radius-full;
+      border: 1px solid #e2e8f0;
+      color: #334155;
+      font-weight: 600;
+      font-size: 0.9rem;
+      
+      .calendar-icon {
+        color: #0284c7;
+        font-size: 1.1rem;
+      }
+    }
+    
+    .notification-wrapper {
+      position: relative;
+    }
+
+    .notification-btn {
+      background: none;
+      border: none;
+      font-size: 1.5rem;
+      color: $text-dark;
+      cursor: pointer;
+      position: relative;
+      display: flex;
+      align-items: center;
+      padding: 0.5rem;
+      border-radius: 50%;
+      transition: background $transition-fast;
+      
+      &:hover {
+        background: rgba(0, 0, 0, 0.05);
+      }
+      
+      .badge {
+        position: absolute;
+        top: 0px;
+        right: 0px;
+        background: #ef4444;
+        color: white;
+        font-size: 0.7rem;
+        font-weight: bold;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: 2px solid white;
+      }
+    }
+
+    .notification-dropdown {
+      position: absolute;
+      top: 130%;
+      right: 0px;
+      width: 320px;
+      background: white;
+      border-radius: $border-radius-lg;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+      border: 1px solid rgba(0,0,0,0.1);
+      z-index: 10000;
+      overflow: hidden;
+
+      h4 {
+        padding: 1rem;
+        margin: 0;
+        border-bottom: 1px solid rgba(0,0,0,0.05);
+        color: #0f172a;
+        font-weight: bold;
+      }
+
+      .notification-list {
+        max-height: 300px;
+        overflow-y: auto;
+      }
+
+      .notification-item {
+        padding: 1rem;
+        border-bottom: 1px solid rgba(0,0,0,0.05);
+        cursor: pointer;
+        transition: background $transition-fast;
+        
+        &.unread {
+          background: #f8fafc;
+        }
+        
+        &:hover {
+          background: rgba(0,0,0,0.02);
+        }
+
+        p { margin: 0; font-size: 0.9rem; color: #1e293b; }
+        span { font-size: 0.75rem; color: #94a3b8; margin-top: 0.25rem; display: block; }
+      }
+    }
+    
+    .user-profile {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      cursor: pointer;
+      
+      .avatar {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        background: #0284c7;
+        color: white;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: bold;
+      }
+      
+      .user-info {
+        display: flex;
+        flex-direction: column;
+        
+        .name {
+          font-weight: 600;
+          color: $text-dark;
+          font-size: 0.9rem;
+        }
+        
+        .role {
+          font-size: 0.8rem;
+          color: $text-muted;
+        }
+      }
+    }
+  }
+}
+
+@media (max-width: $bp-tablet) {
+  .navbar .navbar-left .search-bar {
+    display: none;
+  }
+}

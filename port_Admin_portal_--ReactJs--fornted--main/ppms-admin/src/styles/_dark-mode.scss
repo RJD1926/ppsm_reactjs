@@ -1,0 +1,74 @@
+body.dark-mode {
+  background-color: #0d1627;
+  color: #e2e8f0;
+
+  .glass-panel {
+    background: rgba(15, 23, 42, 0.7);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    color: #e2e8f0;
+  }
+
+  .main-layout {
+    background-color: #0d1627;
+  }
+
+  .navbar {
+    background: rgba(15, 23, 42, 0.8);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    
+    .menu-toggle, .notification-btn {
+      color: #e2e8f0;
+      &:hover { background: rgba(255,255,255,0.05); }
+    }
+
+    .calendar-display {
+      background: #1e293b;
+      border-color: rgba(255,255,255,0.1);
+      color: #e2e8f0;
+      .calendar-icon { color: #5BC0BE; }
+    }
+
+    .search-bar {
+      background: #1e293b;
+      border-color: rgba(255,255,255,0.1);
+      input { color: #e2e8f0; }
+      .search-icon { color: #94a3b8; }
+    }
+
+    .notification-dropdown {
+      background: #0f172a;
+      border-color: rgba(255,255,255,0.1);
+      h4 { color: #e2e8f0; border-color: rgba(255,255,255,0.05); }
+      .notification-item {
+        border-color: rgba(255,255,255,0.05);
+        p { color: #e2e8f0; }
+        &.unread { background: rgba(91, 192, 190, 0.1); border-left-color: #5BC0BE; }
+        &:hover { background: rgba(255,255,255,0.02); }
+      }
+    }
+  }
+
+  .glass-card {
+    background: rgba(30, 41, 59, 0.6);
+    .card-title { color: #5BC0BE; }
+    .card-content { color: #cbd5e1; }
+  }
+
+  .custom-table {
+    th {
+      background: rgba(15, 23, 42, 0.8);
+      color: #94a3b8;
+    }
+    td {
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      color: #cbd5e1;
+    }
+    tr:hover td {
+      background: rgba(30, 41, 59, 0.8);
+    }
+  }
+
+  .page-container h2 {
+    color: #e2e8f0;
+  }
+}

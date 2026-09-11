@@ -1,0 +1,78 @@
+@import '../../styles/base/variables';
+
+.ppms-logo-link {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+.ppms-brand-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  user-select: none;
+  transition: transform $transition-fast;
+
+  .logo-icon-wrapper {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .ppms-logo-svg {
+    filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.2));
+  }
+
+  .brand-text {
+    .brand-name {
+      font-family: $font-heading;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      color: #0b1a2e;
+      text-transform: uppercase;
+
+      .accent {
+        color: #0284c7;
+      }
+    }
+  }
+
+  // Sizing
+  &.size-sm {
+    .logo-icon-wrapper { width: 32px; height: 36px; }
+    .brand-name { font-size: 1.1rem; }
+  }
+
+  &.size-md {
+    .logo-icon-wrapper { width: 44px; height: 50px; }
+    .brand-name { font-size: 1.35rem; }
+  }
+
+  &.size-lg {
+    .logo-icon-wrapper { width: 64px; height: 72px; }
+    .brand-name { font-size: 1.7rem; }
+  }
+
+  // Stacked vertical logo as in screenshots top-left
+  &.stacked {
+    flex-direction: column;
+    text-align: center;
+    gap: 8px;
+
+    .brand-text .brand-name {
+      font-size: 1.05rem;
+      letter-spacing: 0.1em;
+      color: #ffffff;
+      .accent { color: #ffffff; }
+    }
+  }
+
+  &.variant-white,
+  &.variant-sidebar {
+    .brand-text .brand-name {
+      color: #ffffff;
+      .accent { color: #38bdf8; }
+    }
+  }
+}

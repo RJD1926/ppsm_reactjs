@@ -1,0 +1,623 @@
+@import '../../../styles/base/variables';
+
+.ppms-check-pass-page {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+
+  .page-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+
+    h2 {
+      font-size: 1.8rem;
+      font-weight: 800;
+      color: $primary-color;
+      letter-spacing: -0.02em;
+    }
+    p {
+      font-size: 0.9rem;
+      color: $muted-text;
+    }
+
+    .gate-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 16px;
+      background: rgba(11, 60, 93, 0.08);
+      border: 1px solid rgba(11, 60, 93, 0.15);
+      border-radius: $border-radius-full;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: $primary-color;
+
+      .icon {
+        color: $secondary-color;
+      }
+    }
+  }
+
+  .verification-grid {
+    display: grid;
+    grid-template-columns: 1.1fr 1.3fr;
+    gap: 28px;
+    align-items: start;
+  }
+
+  // Left Search/Scanner Control
+  .search-control-panel {
+    background: #ffffff;
+    border-radius: $border-radius-xl;
+    padding: 28px;
+    box-shadow: $box-shadow-sm;
+
+    .scanner-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: #f1f5f9;
+      padding: 4px;
+      border-radius: $border-radius-md;
+      margin-bottom: 24px;
+
+      .tab-btn {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 10px;
+        border-radius: $border-radius-sm;
+        font-size: 0.88rem;
+        font-weight: 600;
+        color: $muted-text;
+        transition: all $transition-fast;
+
+        &.active {
+          background: #ffffff;
+          color: $primary-color;
+          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+        }
+      }
+    }
+
+    .manual-search-view {
+      .instruction-box {
+        text-align: center;
+        margin-bottom: 24px;
+
+        .shield-icon {
+          font-size: 2.2rem;
+          color: $secondary-color;
+          margin-bottom: 8px;
+        }
+
+        h3 {
+          font-size: 1.25rem;
+          font-weight: 700;
+          color: $primary-color;
+        }
+
+        p {
+          font-size: 0.85rem;
+          color: $muted-text;
+          max-width: 320px;
+          margin: 4px auto 0;
+        }
+      }
+
+      .pass-search-form {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+
+        .input-box {
+          position: relative;
+          display: flex;
+          align-items: center;
+
+          .icon {
+            position: absolute;
+            left: 16px;
+            font-size: 1.15rem;
+            color: $muted-text;
+          }
+
+          input {
+            width: 100%;
+            padding: 14px 16px 14px 44px;
+            font-size: 1.05rem;
+            font-weight: 600;
+            border: 2px solid $border-color;
+            border-radius: $border-radius-lg;
+            outline: none;
+            color: $dark-text;
+            transition: all $transition-fast;
+
+            &:focus {
+              border-color: $secondary-color;
+              box-shadow: 0 0 0 4px rgba(50, 140, 193, 0.15);
+            }
+          }
+        }
+      }
+
+      .sample-id-pills {
+        margin-top: 28px;
+        padding-top: 20px;
+        border-top: 1px solid $border-color;
+
+        .label {
+          display: block;
+          font-size: 0.78rem;
+          font-weight: 700;
+          color: $muted-text;
+          margin-bottom: 10px;
+          text-transform: uppercase;
+          letter-spacing: 0.05em;
+        }
+
+        .pills-row {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 8px;
+
+          .pill {
+            padding: 6px 12px;
+            border-radius: $border-radius-full;
+            font-size: 0.75rem;
+            font-weight: 700;
+            border: 1px solid;
+            cursor: pointer;
+            transition: transform $transition-fast;
+
+            &:hover {
+              transform: translateY(-2px);
+            }
+
+            &.approved {
+              background: rgba(16, 185, 129, 0.12);
+              border-color: rgba(16, 185, 129, 0.3);
+              color: #059669;
+            }
+            &.active {
+              background: rgba(59, 130, 246, 0.12);
+              border-color: rgba(59, 130, 246, 0.3);
+              color: #2563EB;
+            }
+            &.rejected {
+              background: rgba(239, 68, 68, 0.12);
+              border-color: rgba(239, 68, 68, 0.3);
+              color: #dc2626;
+            }
+            &.expired {
+              background: rgba(156, 163, 175, 0.15);
+              border-color: rgba(156, 163, 175, 0.3);
+              color: #6b7280;
+            }
+          }
+        }
+      }
+    }
+
+    // QR View
+    .qr-scanner-view {
+      .video-scanner-viewport {
+        position: relative;
+        width: 100%;
+        height: 240px;
+        background: #081726;
+        border-radius: $border-radius-lg;
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 20px;
+
+        .camera-sim-feed {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 6px;
+          color: rgba(255, 255, 255, 0.6);
+
+          .feed-icon {
+            font-size: 2rem;
+            color: $accent-color;
+          }
+          span {
+            font-size: 0.88rem;
+            font-weight: 600;
+            color: #ffffff;
+          }
+          small {
+            font-size: 0.75rem;
+          }
+        }
+
+        .viewfinder-overlay {
+          position: absolute;
+          inset: 30px;
+          border-radius: 8px;
+          pointer-events: none;
+
+          .corner {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            border-color: #34d399;
+            border-style: solid;
+
+            &.tl { top: 0; left: 0; border-width: 3px 0 0 3px; }
+            &.tr { top: 0; right: 0; border-width: 3px 3px 0 0; }
+            &.bl { bottom: 0; left: 0; border-width: 0 0 3px 3px; }
+            &.br { bottom: 0; right: 0; border-width: 0 3px 3px 0; }
+          }
+
+          .scanner-line {
+            position: absolute;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: #10b981;
+            box-shadow: 0 0 10px #10b981;
+            animation: qr-scan-anim 2s ease-in-out infinite alternate;
+          }
+        }
+      }
+
+      .qr-actions {
+        .qr-guide-text {
+          font-size: 0.82rem;
+          color: $muted-text;
+          display: block;
+          margin-bottom: 10px;
+        }
+
+        .sample-qr-triggers {
+          display: flex;
+          gap: 10px;
+          flex-wrap: wrap;
+        }
+      }
+    }
+  }
+
+  // Right Result Display
+  .result-display-panel {
+    .empty-verification-state {
+      padding: 60px 40px;
+      text-align: center;
+      background: #ffffff;
+      border-radius: $border-radius-xl;
+
+      .empty-icon-wrap {
+        width: 64px;
+        height: 64px;
+        border-radius: 50%;
+        background: #f1f5f9;
+        color: $secondary-color;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 2rem;
+        margin: 0 auto 16px;
+      }
+
+      h3 {
+        font-size: 1.3rem;
+        font-weight: 700;
+        color: $primary-color;
+        margin-bottom: 8px;
+      }
+
+      p {
+        font-size: 0.9rem;
+        color: $muted-text;
+        max-width: 400px;
+        margin: 0 auto;
+        line-height: 1.5;
+      }
+    }
+
+    // Error Card
+    .verification-error-card {
+      background: #ffffff;
+      border-radius: $border-radius-xl;
+      border-left: 6px solid #ef4444;
+      padding: 28px;
+      box-shadow: $box-shadow-sm;
+
+      .error-header {
+        display: flex;
+        align-items: flex-start;
+        gap: 16px;
+        margin-bottom: 20px;
+
+        .error-icon {
+          font-size: 2rem;
+          color: #ef4444;
+          flex-shrink: 0;
+        }
+
+        h3 {
+          font-size: 1.25rem;
+          font-weight: 700;
+          color: #b91c1c;
+        }
+        p {
+          font-size: 0.9rem;
+          color: $dark-text;
+          margin-top: 4px;
+        }
+      }
+
+      .error-actions {
+        display: flex;
+        justify-content: flex-end;
+      }
+    }
+
+    // Pass Clearance Card
+    .pass-clearance-card {
+      background: #ffffff;
+      border-radius: $border-radius-xl;
+      overflow: hidden;
+      box-shadow: $box-shadow;
+      border: 1px solid $border-color;
+
+      .clearance-banner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 16px 24px;
+        color: #ffffff;
+
+        .status-label {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          font-size: 0.88rem;
+          font-weight: 800;
+          letter-spacing: 0.05em;
+
+          .icon {
+            font-size: 1.2rem;
+          }
+        }
+
+        .pass-code {
+          font-family: monospace;
+          font-size: 1.1rem;
+          font-weight: 800;
+          background: rgba(255, 255, 255, 0.2);
+          padding: 3px 10px;
+          border-radius: 6px;
+        }
+
+        &.banner-approved {
+          background: linear-gradient(135deg, #059669 0%, #10b981 100%);
+        }
+        &.banner-active {
+          background: linear-gradient(135deg, #1d4ed8 0%, #3b82f6 100%);
+        }
+        &.banner-rejected {
+          background: linear-gradient(135deg, #b91c1c 0%, #ef4444 100%);
+        }
+        &.banner-expired {
+          background: linear-gradient(135deg, #4b5563 0%, #9ca3af 100%);
+        }
+        &.banner-used {
+          background: linear-gradient(135deg, #334155 0%, #64748b 100%);
+        }
+      }
+
+      .clearance-body {
+        padding: 24px;
+
+        .client-head {
+          display: flex;
+          align-items: center;
+          gap: 16px;
+          padding-bottom: 20px;
+          border-bottom: 1px solid $border-color;
+          margin-bottom: 20px;
+
+          .avatar {
+            width: 54px;
+            height: 54px;
+            border-radius: 50%;
+            background: $grad-ocean;
+            color: #ffffff;
+            font-size: 1.4rem;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+          }
+
+          .info {
+            h3 {
+              font-size: 1.3rem;
+              font-weight: 700;
+              color: $primary-color;
+            }
+            .company {
+              font-size: 0.9rem;
+              font-weight: 600;
+              color: $secondary-color;
+              display: block;
+            }
+            .email {
+              font-size: 0.78rem;
+              color: $muted-text;
+            }
+          }
+        }
+
+        .details-grid {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 16px;
+          margin-bottom: 24px;
+
+          .grid-item {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+
+            &.full {
+              grid-column: 1 / -1;
+            }
+
+            .lbl {
+              font-size: 0.72rem;
+              font-weight: 700;
+              text-transform: uppercase;
+              color: $muted-text;
+            }
+
+            .val {
+              font-size: 0.92rem;
+              font-weight: 600;
+              color: $dark-text;
+
+              &.highlight {
+                color: $secondary-color;
+              }
+            }
+
+            .purpose {
+              font-size: 0.88rem;
+              color: $dark-text;
+              background: #f8fafc;
+              padding: 10px 12px;
+              border-radius: 6px;
+              border: 1px solid $border-color;
+            }
+
+            &.error-alert {
+              background: #fee2e2;
+              border: 1px solid #fca5a5;
+              padding: 12px;
+              border-radius: 6px;
+              .lbl { color: #b91c1c; }
+              p { font-size: 0.88rem; color: #991b1b; font-weight: 600; }
+            }
+          }
+        }
+
+        .guard-actions-footer {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          flex-wrap: wrap;
+          gap: 12px;
+          padding-top: 18px;
+          border-top: 1px solid $border-color;
+
+          .status-note {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            padding: 8px 12px;
+            border-radius: 6px;
+
+            &.completed {
+              background: #f1f5f9;
+              color: #475569;
+            }
+            &.alert {
+              background: #fee2e2;
+              color: #b91c1c;
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+@keyframes qr-scan-anim {
+  0% { top: 10px; }
+  100% { top: 170px; }
+}
+
+body[data-theme='dark'] {
+  .ppms-check-pass-page {
+    .page-header h2 { color: #f8fafc; }
+    .page-header .gate-pill {
+      background: #1e293b;
+      border-color: #334155;
+      color: $accent-color;
+    }
+
+    .search-control-panel {
+      background: #111c2e;
+      border-color: #1e293b;
+
+      .scanner-tabs {
+        background: #0f172a;
+        .tab-btn.active {
+          background: #1e293b;
+          color: #f8fafc;
+        }
+      }
+
+      .manual-search-view {
+        .instruction-box h3 { color: #f8fafc; }
+        .pass-search-form .input-box input {
+          background: #0f172a;
+          border-color: #334155;
+          color: #f1f5f9;
+        }
+        .sample-id-pills {
+          border-color: #1e293b;
+        }
+      }
+    }
+
+    .result-display-panel {
+      .empty-verification-state {
+        background: #111c2e;
+        .empty-icon-wrap { background: #1e293b; color: $accent-color; }
+        h3 { color: #f8fafc; }
+      }
+
+      .pass-clearance-card {
+        background: #111c2e;
+        border-color: #1e293b;
+
+        .clearance-body {
+          .client-head {
+            border-color: #1e293b;
+            .info h3 { color: #f8fafc; }
+          }
+          .details-grid .grid-item {
+            .val { color: #f1f5f9; }
+            .purpose {
+              background: #0f172a;
+              border-color: #334155;
+              color: #e2e8f0;
+            }
+          }
+          .guard-actions-footer {
+            border-color: #1e293b;
+          }
+        }
+      }
+    }
+  }
+}
+
+@media (max-width: $breakpoint-lg) {
+  .ppms-check-pass-page .verification-grid {
+    grid-template-columns: 1fr;
+  }
+}
