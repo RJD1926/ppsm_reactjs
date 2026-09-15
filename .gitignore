@@ -109,3 +109,5 @@ Desktop.ini
 # Uncomment if ZIP files are only temporary files
 # ---------------------------------------------------------
 # *.zip
+# Project ZIP backup files
+*.zip
