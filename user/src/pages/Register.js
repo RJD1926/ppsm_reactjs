@@ -160,32 +160,10 @@ export default function Register() {
         setAlertMsg(data.message || 'Unable to complete registration. Please try again.');
       }
     } catch (error) {
-      console.warn('Registration API connection failed, executing fallback registration:', error);
+      console.error('Registration API connection failed:', error);
       
-      // Fallback for offline demo
-      setAlertType('success');
-      setAlertMsg('Registration successful! Redirecting to login page...');
-      
-      localStorage.setItem("portpassUserFullName", formData.visitorProfile.trim());
-      localStorage.setItem("portpassVisitorId", formData.visitorId.trim());
-      
-      setFormData({
-        visitorProfile: '',
-        visitorId: '',
-        email: '',
-        mobileNumber: '',
-        gender: '',
-        dateOfBirth: '',
-        idProofType: '',
-        idProofNumber: '',
-        address: '',
-        password: '',
-        confirmPassword: ''
-      });
-
-      setTimeout(() => {
-        window.location.href = "/login";
-      }, 1500);
+      setAlertType('danger');
+      setAlertMsg('Unable to connect to the PPMS server. Please try again.');
     } finally {
       setIsLoading(false);
     }

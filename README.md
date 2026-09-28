@@ -28,7 +28,7 @@ An enterprise-grade, secure, role-based maritime port pass and terminal access m
         │                                        │                                        │
 ┌───────┴──────────────────────┐ ┌───────────────┴──────────────┐ ┌───────────────────────┴──────┐
 │       Visitor Portal         │ │         Guard Portal         │ │         Admin Portal         │
-│ (ppms_awd-main - Port 3000)  │ │ (port_Guard_portal - Port 5173│ │ (port_Admin_portal - Port 5174│
+│ (user - Port 3000)  │ │ (guard - Port 5173│ │ (port_Admin_portal - Port 5174│
 │  React 18 / React Scripts    │ │       React 18 / Vite        │ │       React 18 / Vite        │
 │  - Public Registration       │ │  - Checkpoint Pass Scanner   │ │  - Security KPI Dashboard    │
 │  - Pass Application          │ │  - Check-In / Check-Out      │ │  - Pass Approval / Rejection │
@@ -65,7 +65,7 @@ npm start
 
 #### Step 3: Start Visitor Portal
 ```bash
-cd ppms_awd-main
+cd user
 npm install
 npm start
 ```
@@ -73,7 +73,7 @@ npm start
 
 #### Step 4: Start Guard Portal
 ```bash
-cd port_Guard_portal_--fornted-reactjs-main
+cd guard
 npm install
 npm run dev
 ```
@@ -81,7 +81,7 @@ npm run dev
 
 #### Step 5: Start Admin Portal
 ```bash
-cd port_Admin_portal_--ReactJs--fornted--main/ppms-admin
+cd admin
 npm install
 npm run dev
 ```
@@ -101,17 +101,17 @@ JWT_EXPIRES_IN=7d
 CLIENT_URL=http://localhost:3000,http://localhost:5173,http://localhost:5174
 ```
 
-### Visitor Frontend (`ppms_awd-main/.env`)
+### Visitor Frontend (`user/.env`)
 ```env
 REACT_APP_API_URL=http://localhost:5000
 ```
 
-### Guard Frontend (`port_Guard_portal_--fornted-reactjs-main/.env`)
+### Guard Frontend (`guard/.env`)
 ```env
 VITE_API_URL=http://localhost:5000
 ```
 
-### Admin Frontend (`port_Admin_portal_--ReactJs--fornted--main/ppms-admin/.env`)
+### Admin Frontend (`admin/.env`)
 ```env
 VITE_API_URL=http://localhost:5000
 ```
@@ -146,13 +146,13 @@ npm test
 
 ```bash
 # Build Visitor Frontend
-cd ppms_awd-main && npm run build
+cd user && npm run build
 
 # Build Guard Frontend
-cd port_Guard_portal_--fornted-reactjs-main && npm run build
+cd guard && npm run build
 
 # Build Admin Frontend
-cd port_Admin_portal_--ReactJs--fornted--main/ppms-admin && npm run build
+cd admin && npm run build
 ```
 
 ---

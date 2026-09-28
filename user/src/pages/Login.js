@@ -68,19 +68,10 @@ export default function Login() {
         setAlertMsg(data.message || 'Login failed. Please verify your credentials.');
       }
     } catch (error) {
-      console.warn('Backend connection failed, executing fallback login:', error);
+      console.error('Backend connection failed:', error);
       
-      // Fallback for offline demo
-      setAlertType('success');
-      setAlertMsg('Login successful!');
-      
-      localStorage.setItem("portpassLoggedIn", "true");
-      localStorage.setItem("portpassUserEmail", email.trim());
-      localStorage.setItem("portpassUserFullName", email.split('@')[0]);
-      
-      setTimeout(() => {
-        window.location.href = "/dashboard";
-      }, 1000);
+      setAlertType('danger');
+      setAlertMsg('Unable to connect to the PPMS server. Please try again.');
     } finally {
       setIsLoading(false);
     }

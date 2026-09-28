@@ -7,7 +7,7 @@ A unified Port Pass Management System (PPMS) built with **Node.js, Express.js, M
 ## 🚀 Architecture Overview
 
 ```text
-backend/ (ppms_awd-main/)
+backend/ (user/)
 ├── config/
 │   └── db.js                 # Mongoose connection with error handling
 ├── controllers/

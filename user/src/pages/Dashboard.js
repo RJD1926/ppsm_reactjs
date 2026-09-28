@@ -23,59 +23,67 @@ export default function Dashboard() {
 
   const [formAlert, setFormAlert] = useState(null);
 
+  const handleLogout = () => {
+    localStorage.removeItem("portpassLoggedIn");
+    localStorage.removeItem("portpassToken");
+    localStorage.removeItem("portpassUserEmail");
+    localStorage.removeItem("portpassUserFullName");
+    localStorage.removeItem("portpassVisitorId");
+    window.location.href = "/login";
+  };
+
   const fetchPasses = async () => {
-    try {
-      const token = localStorage.getItem("portpassToken");
-      if (token) {
-        const res = await fetch(`${API_BASE_URL}/api/passes/my`, {
-          headers: {
-            'Authorization': `Bearer ${token}`
-          }
-        });
-        const data = await res.json();
-        if (res.ok && data.success && Array.isArray(data.data)) {
-          const formatted = data.data.map((p) => ({
-            id: p.passNumber || p.id || p._id,
-            _id: p._id || p.id,
-            passNumber: p.passNumber,
-            visitorName: p.visitorName,
-            purpose: p.purpose,
-            vehicleNumber: p.vehicleNumber || 'N/A',
-            visitDate: p.visitDate ? String(p.visitDate).split('T')[0] : '',
-            visitTime: p.visitDate ? new Date(p.visitDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '10:00 AM',
-            duration: p.duration,
-            destination: p.destination,
-            gateName: p.gateName,
-            status: p.status ? p.status.charAt(0).toUpperCase() + p.status.slice(1).toLowerCase() : 'Pending',
-            checkInTime: p.checkInTime,
-            checkOutTime: p.checkOutTime,
-            authorizedBy: p.approvedBy ? (p.approvedBy.name || 'Admin') : null,
-            rejectReason: p.rejectReason,
-            createdAt: p.createdAt
-          }));
-          setPasses(formatted);
-          localStorage.setItem("portpassPasses", JSON.stringify(formatted));
-          return;
-        }
-      }
-    } catch (err) {
-      console.warn('Could not fetch passes from backend API, using cached state:', err);
+    const token = localStorage.getItem("portpassToken");
+    if (!token) {
+      handleLogout();
+      return;
     }
 
-    const storedPasses = localStorage.getItem("portpassPasses");
-    if (storedPasses) {
-      try {
-        setPasses(JSON.parse(storedPasses));
-      } catch (e) {
-        setPasses([]);
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/passes/my`, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      const data = await res.json();
+      
+      if (res.ok && data.success && Array.isArray(data.data)) {
+        const formatted = data.data.map((p) => ({
+          id: p.passNumber || p.id || p._id,
+          _id: p._id || p.id,
+          passNumber: p.passNumber,
+          visitorName: p.visitorName,
+          purpose: p.purpose,
+          vehicleNumber: p.vehicleNumber || 'N/A',
+          visitDate: p.visitDate ? String(p.visitDate).split('T')[0] : '',
+          visitTime: p.visitDate ? new Date(p.visitDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '10:00 AM',
+          duration: p.duration,
+          destination: p.destination,
+          gateName: p.gateName,
+          status: p.status ? p.status.charAt(0).toUpperCase() + p.status.slice(1).toLowerCase() : 'Pending',
+          checkInTime: p.checkInTime,
+          checkOutTime: p.checkOutTime,
+          authorizedBy: p.approvedBy ? (p.approvedBy.name || 'Admin') : null,
+          rejectReason: p.rejectReason,
+          createdAt: p.createdAt
+        }));
+        setPasses(formatted);
+        return;
+      } else if (res.status === 401 || res.status === 403) {
+        // Invalid or expired token
+        handleLogout();
+        return;
       }
+    } catch (err) {
+      console.error('Could not fetch passes from backend API:', err);
     }
   };
 
   useEffect(() => {
     // 1. Session check
-    if (localStorage.getItem("portpassLoggedIn") !== "true") {
-      window.location.href = "/login";
+    const token = localStorage.getItem("portpassToken");
+    if (localStorage.getItem("portpassLoggedIn") !== "true" || !token) {
+      handleLogout();
       return;
     }
 
@@ -99,15 +107,6 @@ export default function Dashboard() {
     // 2. Fetch passes from backend API
     fetchPasses();
   }, []);
-
-  const handleLogout = () => {
-    localStorage.removeItem("portpassLoggedIn");
-    localStorage.removeItem("portpassToken");
-    localStorage.removeItem("portpassUserEmail");
-    localStorage.removeItem("portpassUserFullName");
-    localStorage.removeItem("portpassVisitorId");
-    window.location.href = "/login";
-  };
 
   // Form handle change
   const handleFormChange = (e) => {
@@ -172,42 +171,9 @@ export default function Dashboard() {
         }
       }
     } catch (err) {
-      console.warn('Backend pass application failed, executing fallback:', err);
+      console.error('Backend pass application failed:', err);
+      setFormAlert({ type: 'danger', msg: 'Unable to connect to the PPMS server to submit application.' });
     }
-
-    // Fallback for offline demo
-    const randomIdNum = Math.floor(1000 + Math.random() * 9000);
-    const newPass = {
-      id: `PP-2026-${randomIdNum}`,
-      visitorName: passForm.visitorName.trim(),
-      purpose: passForm.purpose.trim(),
-      vehicleNumber: passForm.vehicleNumber.trim() || 'N/A',
-      visitDate: passForm.visitDate,
-      visitTime: passForm.visitTime,
-      duration: passForm.duration,
-      status: 'Pending',
-      createdAt: new Date().toISOString()
-    };
-
-    const updatedPasses = [newPass, ...passes];
-    setPasses(updatedPasses);
-    localStorage.setItem("portpassPasses", JSON.stringify(updatedPasses));
-
-    setPassForm({
-      visitorName: userName,
-      purpose: '',
-      vehicleNumber: '',
-      visitDate: '',
-      visitTime: '',
-      duration: '1 Day'
-    });
-
-    setFormAlert({ type: 'success', msg: `Gate Pass application submitted successfully! ID: ${newPass.id}` });
-    
-    setTimeout(() => {
-      setActiveSection('my_passes');
-      setFormAlert(null);
-    }, 1500);
   };
 
   // Calculate Metrics
