@@ -89,6 +89,21 @@ npm run dev
 
 ---
 
+## 👥 Default Demo & Seeded Accounts
+
+The backend automatically seeds the local MongoDB `ppms` database with all required default accounts and initial records on first startup (`backend/utils/seedData.js`):
+
+| Portal | Role | Username / Email | Password | Access Details |
+| :--- | :--- | :--- | :--- | :--- |
+| **Admin Portal** (`:5174`) | System Administrator | `admin@portpass.port` | `Admin123!` | Level 5 Security Management |
+| **Guard Portal** (`:5173`) | Gate A Guard | `guard.arjun@portpass.port` | `Guard123!` | Officer Arjun Rathod (Gate A) |
+| **Guard Portal** (`:5173`) | Gate B Guard | `davis.security@portpass.port` | `Guard123!` | Officer Davis (Gate B) |
+| **Guard Portal** (`:5173`) | Gate C Guard | `rajesh.patel@portpass.port` | `Guard123!` | Officer Rajesh Patel (Gate C) |
+| **Guard Portal** (`:5173`) | Gate D Guard | `vikram.singh@portpass.port` | `Guard123!` | Officer Vikram Singh (Gate D) |
+| **Visitor Portal** (`:3000`) | Registered Visitor | `smit@gmail.com` | `123456` | Visitor ID: `C-101` |
+
+---
+
 ## ⚙️ Environment Configuration
 
 ### Backend (`backend/.env`)
