@@ -19,11 +19,13 @@ import {
 } from 'react-icons/fi';
 import Button from '../../../components/Button/Button';
 import StatusBadge from '../../../components/StatusBadge/StatusBadge';
+import Modal from '../../../components/Modal/Modal';
 import { usePasses, normalizeStatus } from '../../../context/PassContext';
+import { formatIdProofLabel } from '../../../utils/idProof';
 import './CheckPass.scss';
 
 const CheckPass = () => {
-  const { checkInPass, checkOutPass, verifyPass, guardProfile, addToast } = usePasses();
+  const { checkInPass, checkOutPass, verifyPass, guardProfile, addToast, acceptPass, rejectPass } = usePasses();
 
   const [activeTab, setActiveTab] = useState('manual'); // 'manual' | 'qr'
   const [passInput, setPassInput] = useState('');
@@ -31,6 +33,9 @@ const CheckPass = () => {
   const [scannedPass, setScannedPass] = useState(null);
   const [scanError, setScanError] = useState(null);
   const [cameraActive, setCameraActive] = useState(false);
+  const [rejectModalOpen, setRejectModalOpen] = useState(false);
+  const [rejectReason, setRejectReason] = useState('');
+  const [actionLoading, setActionLoading] = useState(false);
 
   // Verification lookup helper
   const executeVerification = async (idToSearch) => {
@@ -50,10 +55,13 @@ const CheckPass = () => {
         const normalized = {
           id: p.passNumber || p.passNo || cleanId,
           passNumber: p.passNumber || p.passNo || cleanId,
+          visitorId: visitorObj.clientId || p.clientId || '—',
           clientName: p.clientName || visitorObj.name || visitorObj.fullName || 'Visitor',
           company: p.company || visitorObj.company || 'Port Logistics',
           email: p.email || visitorObj.email || '',
           phone: p.phone || visitorObj.phone || '',
+          idProofType: p.idProofType || visitorObj.idProofType || 'aadhaar',
+          idProofNumber: p.idProofNumber || visitorObj.idProofNumber || '',
           passType: p.passType ? p.passType.toUpperCase() : 'STANDARD VISITOR',
           status: normalizeStatus(p.status),
           validFrom: p.validFrom ? new Date(p.validFrom).toLocaleString() : (p.issueDate || 'Today'),
@@ -111,6 +119,45 @@ const CheckPass = () => {
     if (res.success) {
       const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       setScannedPass((prev) => (prev ? { ...prev, status: 'Used', checkOut: timeStr } : null));
+    }
+  };
+
+  const handleApprovePass = async (autoCheckIn = false) => {
+    if (!scannedPass) return;
+    const targetId = scannedPass.passNumber || scannedPass.id;
+    setActionLoading(true);
+    try {
+      const res = await acceptPass(targetId);
+      if (res && res.success !== false) {
+        if (autoCheckIn) {
+          const checkInRes = await checkInPass(targetId);
+          if (checkInRes.success) {
+            const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            setScannedPass((prev) => (prev ? { ...prev, status: 'Active', checkIn: timeStr } : null));
+          } else {
+            setScannedPass((prev) => (prev ? { ...prev, status: 'Approved' } : null));
+          }
+        } else {
+          setScannedPass((prev) => (prev ? { ...prev, status: 'Approved' } : null));
+        }
+      }
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleRejectPass = async () => {
+    if (!scannedPass) return;
+    const targetId = scannedPass.passNumber || scannedPass.id;
+    setActionLoading(true);
+    try {
+      const reason = rejectReason.trim() || 'Access denied by gate security guard';
+      await rejectPass(targetId, reason);
+      setScannedPass((prev) => (prev ? { ...prev, status: 'Rejected', rejectReason: reason } : null));
+      setRejectModalOpen(false);
+      setRejectReason('');
+    } finally {
+      setActionLoading(false);
     }
   };
 
@@ -346,6 +393,16 @@ const CheckPass = () => {
                   {/* Verification Details Grid */}
                   <div className="details-grid">
                     <div className="grid-item">
+                      <span className="lbl">Visitor ID</span>
+                      <span className="val highlight">{scannedPass.visitorId || '—'}</span>
+                    </div>
+                    <div className="grid-item">
+                      <span className="lbl">Government ID Proof</span>
+                      <span className="val">
+                        {formatIdProofLabel(scannedPass.idProofType)}: {scannedPass.idProofNumber || 'Not Provided'}
+                      </span>
+                    </div>
+                    <div className="grid-item">
                       <span className="lbl">Pass Category</span>
                       <span className="val">{scannedPass.passType}</span>
                     </div>
@@ -390,6 +447,38 @@ const CheckPass = () => {
 
                   {/* Guard Gate Actions */}
                   <div className="guard-actions-footer">
+                    {scannedPass.status === 'Pending' && (
+                      <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', width: '100%' }}>
+                        <Button
+                          variant="success"
+                          size="lg"
+                          icon={FiCheckCircle}
+                          onClick={() => handleApprovePass(true)}
+                          loading={actionLoading}
+                        >
+                          Approve Pass & Check-In
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="md"
+                          icon={FiCheck}
+                          onClick={() => handleApprovePass(false)}
+                          loading={actionLoading}
+                        >
+                          Approve Only
+                        </Button>
+                        <Button
+                          variant="danger"
+                          size="md"
+                          icon={FiXCircle}
+                          onClick={() => setRejectModalOpen(true)}
+                          loading={actionLoading}
+                        >
+                          Reject Pass
+                        </Button>
+                      </div>
+                    )}
+
                     {scannedPass.status === 'Approved' && (
                       <Button
                         variant="success"
@@ -448,6 +537,49 @@ const CheckPass = () => {
           </AnimatePresence>
         </div>
       </div>
+      {/* Rejection Reason Modal */}
+      <Modal
+        isOpen={rejectModalOpen}
+        onClose={() => setRejectModalOpen(false)}
+        title="Reject Visitor Pass"
+        subtitle={scannedPass ? `Pass: ${scannedPass.id} • Visitor: ${scannedPass.clientName}` : ''}
+        footer={
+          <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end', width: '100%' }}>
+            <Button variant="outline" size="md" onClick={() => setRejectModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              size="md"
+              icon={FiXCircle}
+              onClick={handleRejectPass}
+              loading={actionLoading}
+            >
+              Confirm Rejection
+            </Button>
+          </div>
+        }
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+          <label style={{ fontWeight: '600', color: '#1e293b', fontSize: '0.9rem' }}>
+            Rejection Reason (Security Hold) *
+          </label>
+          <input
+            type="text"
+            placeholder="e.g. Incomplete ID verification, unauthorized cargo, invalid documentation..."
+            value={rejectReason}
+            onChange={(e) => setRejectReason(e.target.value)}
+            style={{
+              width: '100%',
+              padding: '0.75rem',
+              border: '1px solid #cbd5e1',
+              borderRadius: '6px',
+              fontSize: '0.95rem'
+            }}
+            autoFocus
+          />
+        </div>
+      </Modal>
     </div>
   );
 };

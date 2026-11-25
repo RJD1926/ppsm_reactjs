@@ -407,3 +407,28 @@ body {
     min-height: 250px;
   }
 }
+
+.profile-isd-group .profile-isd-select {
+  flex: 0 0 155px;
+  max-width: 155px;
+}
+
+@media (max-width: 575.98px) {
+  .main-content {
+    padding: 14px;
+  }
+
+  .welcome-banner {
+    padding: 20px 16px;
+  }
+
+  .profile-isd-group {
+    flex-direction: column;
+  }
+
+  .profile-isd-group .profile-isd-select {
+    flex: 1 1 auto;
+    max-width: 100%;
+    width: 100%;
+  }
+}

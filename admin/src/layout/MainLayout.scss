@@ -1,4 +1,4 @@
-@import '../styles/variables';
+@use '../styles/variables' as *;
 
 .main-layout {
   display: flex;
@@ -33,11 +33,23 @@
       margin-left: 0;
     }
   }
+
+  .page-content {
+    padding: 1.25rem;
+    height: auto;
+    min-height: calc(100vh - #{$header-height});
+  }
   
   .sidebar {
     transform: translateX(-100%);
     &.collapsed {
       transform: translateX(0);
     }
+  }
+}
+
+@media (max-width: $bp-mobile) {
+  .page-content {
+    padding: 1rem;
   }
 }

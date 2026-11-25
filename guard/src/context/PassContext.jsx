@@ -10,6 +10,7 @@ import {
   removeToken
 } from '../config/api';
 import { initialGates, initialGuardProfile, initialPasses } from '../data/mockData';
+import { normalizeIdProofType, formatIdProofInput, formatPhoneInput } from '../utils/idProof';
 
 const PassContext = createContext(null);
 
@@ -41,6 +42,7 @@ export const normalizePass = (p, idx = 0) => {
   if (!p) return null;
   const passNumber = p.passNumber || p.passNo || p.pass_no || `PP-${8020 + idx}`;
   const visitorObj = p.visitor || p.client || {};
+  const visitorId = visitorObj.clientId || p.clientId || '—';
   const visitorName =
     p.clientName ||
     p.visitorName ||
@@ -116,6 +118,7 @@ export const normalizePass = (p, idx = 0) => {
     _id: p._id || p.id,
     passNo: passNumber,
     passNumber,
+    visitorId,
     visitorName,
     email,
     phone,
@@ -197,6 +200,7 @@ export const PassProvider = ({ children }) => {
 
   const [passes, setPasses] = useState(initialPasses);
   const [gates, setGates] = useState(initialGates);
+  const [guardRoster, setGuardRoster] = useState([]);
   const [selectedGate, setSelectedGate] = useState('ALL');
   const [toasts, setToasts] = useState([]);
   const [authChecking, setAuthChecking] = useState(true);
@@ -243,19 +247,40 @@ export const PassProvider = ({ children }) => {
     }
   }, []);
 
+  // Fetch all guards for multi-gate switching
+  const fetchGuardRoster = useCallback(async () => {
+    try {
+      const res = await guardApi.getGuards({ limit: 50 });
+      if (res && res.data && Array.isArray(res.data)) {
+        setGuardRoster(res.data);
+      }
+    } catch (err) {
+      console.warn('Failed to fetch guard roster:', err.message);
+    }
+  }, []);
+
   // Fetch Guard profile from backend
   const fetchGuardProfile = useCallback(async () => {
     try {
       const res = await guardApi.getMyProfile();
       if (res && res.data) {
         const g = res.data;
+        const gateObj = g.assignedGate || {};
         const gateName =
           g.assignedGateName ||
-          (g.assignedGate && (g.assignedGate.gateName || g.assignedGate.name)) ||
+          gateObj.gateName ||
+          gateObj.name ||
           'Gate A - North Terminal';
-        const gateLetter = g.assignedGateCode
-          ? g.assignedGateCode.replace('GATE-', '').replace('GATE', '')
-          : (g.assignedGateLetter || 'A');
+        const derivedMatch = String(gateName).match(/\bGate\s+([A-Z])\b/i);
+        const gateLetter =
+          gateObj.gateLetter ||
+          (g.assignedGateCode ? String(g.assignedGateCode).replace(/^GATE-?/i, '') : '') ||
+          (gateObj.gateCode ? String(gateObj.gateCode).replace(/^GATE-?/i, '') : '') ||
+          (derivedMatch ? derivedMatch[1].toUpperCase() : 'A');
+        const gateCode =
+          g.assignedGateCode ||
+          gateObj.gateCode ||
+          `GATE-${gateLetter}`;
 
         const profileData = {
           name: g.name || (g.userId && g.userId.name) || 'Security Guard',
@@ -266,14 +291,15 @@ export const PassProvider = ({ children }) => {
           badgeNumber: g.badgeNumber || 'PP-SEC-101',
           assignedGate: gateName,
           gate: gateName,
+          gateCode,
           gateLetter,
-          idProofType: g.idProofType || 'Aadhaar Card',
+          idProofType: g.idProofType || 'aadhaar',
           idProofNumber: g.idProofNumber || '',
           joinedAt: g.createdAt
             ? new Date(g.createdAt).toISOString().replace('T', ' ').slice(0, 19)
             : '2026-09-02 17:08:03',
           clearanceLevel: g.clearanceLevel || 'Level 4 - High Security Maritime Access',
-          shift: g.shift || 'Day Shift (06:00 - 18:00)',
+          shift: g.shiftDisplay || g.shift || 'Day Shift (06:00 - 18:00)',
           raw: g
         };
 
@@ -281,11 +307,33 @@ export const PassProvider = ({ children }) => {
         try {
           localStorage.setItem('portpass_guard_profile_v4', JSON.stringify(profileData));
         } catch {}
+        return profileData;
       }
     } catch (err) {
       console.warn('Failed to load guard profile from backend:', err.message);
     }
+    return null;
   }, []);
+
+  // Shared post-auth hydration for login, session restore, guard switching, and guard registration
+  const hydrateGuardSession = useCallback(async (user, { selectOwnGate = false } = {}) => {
+    setCurrentUser(user);
+    try {
+      localStorage.setItem('portpass_user', JSON.stringify(user));
+    } catch {}
+
+    if (user && (user.role === 'guard' || user.role === 'admin')) {
+      const [profileData] = await Promise.all([
+        fetchGuardProfile(),
+        fetchGates(),
+        fetchPasses(),
+        fetchGuardRoster()
+      ]);
+      if (selectOwnGate && profileData && profileData.assignedGate) {
+        setSelectedGate(profileData.assignedGate);
+      }
+    }
+  }, [fetchGuardProfile, fetchGates, fetchPasses, fetchGuardRoster]);
 
   // Check auth session on startup
   useEffect(() => {
@@ -300,16 +348,7 @@ export const PassProvider = ({ children }) => {
       try {
         const res = await authApi.getMe();
         if (res && res.user) {
-          setCurrentUser(res.user);
-          try {
-            localStorage.setItem('portpass_user', JSON.stringify(res.user));
-          } catch {}
-
-          if (res.user.role === 'guard' || res.user.role === 'admin') {
-            await fetchGuardProfile();
-            await fetchGates();
-            await fetchPasses();
-          }
+          await hydrateGuardSession(res.user, { selectOwnGate: true });
         } else {
           setCurrentUser(null);
           removeToken();
@@ -324,7 +363,7 @@ export const PassProvider = ({ children }) => {
     };
 
     verifySession();
-  }, [fetchGuardProfile, fetchGates, fetchPasses]);
+  }, [hydrateGuardSession]);
 
   // Login function
   const login = async (email, password) => {
@@ -333,16 +372,7 @@ export const PassProvider = ({ children }) => {
       const res = await authApi.login(email, password);
       const user = res.user;
 
-      setCurrentUser(user);
-      try {
-        localStorage.setItem('portpass_user', JSON.stringify(user));
-      } catch {}
-
-      if (user.role === 'guard' || user.role === 'admin') {
-        await fetchGuardProfile();
-        await fetchGates();
-        await fetchPasses();
-      }
+      await hydrateGuardSession(user, { selectOwnGate: true });
 
       addToast(
         'success',
@@ -356,6 +386,63 @@ export const PassProvider = ({ children }) => {
       setLoading(false);
       const msg = err.message || 'Invalid email or password';
       addToast('error', msg, 'Authentication Failed');
+      return { success: false, message: msg };
+    }
+  };
+
+  // One-click switch between different Gate Guard accounts
+  const switchGuardAccount = async (email, password = 'Guard123!') => {
+    setLoading(true);
+    try {
+      const res = await authApi.login(email, password);
+      const user = res.user;
+      await hydrateGuardSession(user, { selectOwnGate: true });
+      addToast(
+        'success',
+        `Switched station post to ${user.name}.`,
+        'Guard Session Switched'
+      );
+      setLoading(false);
+      return { success: true, user };
+    } catch (err) {
+      setLoading(false);
+      const msg = err.message || 'Unable to switch guard account';
+      addToast('error', msg, 'Switch Guard Failed');
+      return { success: false, message: msg };
+    }
+  };
+
+  // Register a new Guard officer for any port gate (Gate A - Gate D)
+  const registerGuard = async (guardData) => {
+    setLoading(true);
+    try {
+      const payload = {
+        name: guardData.fullName || guardData.name,
+        email: guardData.email,
+        password: guardData.password,
+        countryCode: guardData.countryCode || '+91',
+        phone: formatPhoneInput(guardData.phone),
+        badgeNumber: guardData.badgeNumber ? guardData.badgeNumber.trim().toUpperCase() : undefined,
+        assignedGate: guardData.assignedGate || 'GATE-A',
+        shift: guardData.shift || 'day',
+        idProofType: normalizeIdProofType(guardData.idProofType) || 'aadhaar',
+        idProofNumber: formatIdProofInput(guardData.idProofType, guardData.idProofNumber),
+        address: guardData.address
+      };
+
+      const res = await authApi.registerGuard(payload);
+      await hydrateGuardSession(res.user, { selectOwnGate: true });
+      addToast(
+        'success',
+        `Guard account ${res.user?.name} registered for ${res.user?.assignedGate || 'assigned gate'}!`,
+        'Guard Account Created'
+      );
+      setLoading(false);
+      return { success: true, data: res };
+    } catch (err) {
+      setLoading(false);
+      const msg = err.message || 'Guard registration failed';
+      addToast('error', msg, 'Registration Error');
       return { success: false, message: msg };
     }
   };
@@ -378,20 +465,19 @@ export const PassProvider = ({ children }) => {
   const registerUser = async (userData) => {
     setLoading(true);
     try {
-      const isGuard = userData.registerAs === 'Security Guard';
-      const role = isGuard ? 'guard' : 'visitor';
-
       const payload = {
         name: userData.fullName || userData.name,
         email: userData.email,
         password: userData.password,
-        role,
-        phone: userData.phone,
+        role: 'visitor',
+        countryCode: userData.countryCode || '+91',
+        phone: formatPhoneInput(userData.phone),
         gender: userData.gender,
-        dob: userData.dob,
-        idProofType: userData.idProofType,
-        idProofNumber: userData.idProofNumber,
-        address: userData.address
+        dateOfBirth: userData.dob || userData.dateOfBirth,
+        idProofType: normalizeIdProofType(userData.idProofType) || 'aadhaar',
+        idProofNumber: formatIdProofInput(userData.idProofType, userData.idProofNumber),
+        address: userData.address,
+        company: userData.company || 'Port Visiting Contractor'
       };
 
       const res = await authApi.register(payload);
@@ -408,6 +494,25 @@ export const PassProvider = ({ children }) => {
   // Check-In pass at gate
   const checkInPass = async (passIdentifier, options = {}) => {
     try {
+      const cleanId = String(passIdentifier || '').trim().toUpperCase();
+      const target = (passes || []).find(
+        (p) =>
+          (p.passNo && p.passNo.toUpperCase() === cleanId) ||
+          (p.passNumber && p.passNumber.toUpperCase() === cleanId) ||
+          (p._id && String(p._id).toUpperCase() === cleanId) ||
+          (p.id && String(p.id).toUpperCase() === cleanId)
+      );
+
+      // If pass is pending, ensure approval is triggered first
+      if (target && target.status && target.status.toLowerCase() === 'pending') {
+        const targetId = target._id || target.id || target.passNumber || target.passNo;
+        try {
+          await passApi.approvePass(targetId, 'Authorized upon checkpoint arrival');
+        } catch (approveErr) {
+          console.warn('Pre-checkin auto-approval notice:', approveErr.message);
+        }
+      }
+
       const res = await verificationApi.checkIn({
         passNumber: passIdentifier,
         remarks: options.remarks || 'Gate entry authorized by stationed guard'
@@ -476,9 +581,37 @@ export const PassProvider = ({ children }) => {
     try {
       const res = await guardApi.updateMyProfile(updateData);
       if (res && res.data) {
-        await fetchGuardProfile();
+        const [updatedProfile, meRes] = await Promise.all([
+          fetchGuardProfile(),
+          authApi.getMe().catch(() => null),
+          fetchGates(),
+          fetchGuardRoster()
+        ]);
+        if (meRes && meRes.user) {
+          setCurrentUser(meRes.user);
+          try {
+            localStorage.setItem('portpass_user', JSON.stringify(meRes.user));
+          } catch {}
+        } else if (updatedProfile) {
+          setCurrentUser((prev) => {
+            if (!prev) return prev;
+            const syncedUser = {
+              ...prev,
+              name: updatedProfile.name || prev.name,
+              email: updatedProfile.email || prev.email,
+              phone: updatedProfile.phone || prev.phone
+            };
+            try {
+              localStorage.setItem('portpass_user', JSON.stringify(syncedUser));
+            } catch {}
+            return syncedUser;
+          });
+        }
+        if (updatedProfile && updatedProfile.assignedGate) {
+          setSelectedGate(updatedProfile.assignedGate);
+        }
       }
-      addToast('success', 'Guard Profile updated successfully.', 'Changes Saved');
+      addToast('success', 'Guard Profile updated and saved successfully.', 'Changes Saved');
       return { success: true };
     } catch (err) {
       const msg = err.message || 'Failed to update guard profile';
@@ -488,45 +621,45 @@ export const PassProvider = ({ children }) => {
   };
 
   // Adapter methods for UI compatibility
-  const acceptPass = async (passNo) => {
+  const acceptPass = async (passIdentifier) => {
     try {
-      const target = passes.find((p) => p.passNo.toUpperCase() === passNo.toUpperCase());
-      if (target && target._id) {
-        await passApi.approvePass(target._id, 'Approved at gate station');
-        await fetchPasses();
-      } else {
-        setPasses((prev) =>
-          prev.map((p) =>
-            p.passNo.toUpperCase() === passNo.toUpperCase()
-              ? { ...p, status: 'Approved', authorizedBy: `Guard Officer (${guardProfile.assignedGate})` }
-              : p
-          )
-        );
-      }
-      addToast('success', `Pass ${passNo} has been authorized.`, 'Gate Pass Approved');
+      const cleanId = String(passIdentifier || '').trim().toUpperCase();
+      const target = (passes || []).find(
+        (p) =>
+          (p.passNo && p.passNo.toUpperCase() === cleanId) ||
+          (p.passNumber && p.passNumber.toUpperCase() === cleanId) ||
+          (p._id && String(p._id).toUpperCase() === cleanId) ||
+          (p.id && String(p.id).toUpperCase() === cleanId)
+      );
+      const targetId = target ? (target._id || target.id || target.passNumber || target.passNo) : passIdentifier;
+      await passApi.approvePass(targetId, `Approved at gate station by Guard Officer (${guardProfile?.assignedGate || 'Gate A'})`);
+      await fetchPasses();
+      addToast('success', `Pass ${passIdentifier} has been authorized.`, 'Gate Pass Approved');
+      return { success: true };
     } catch (err) {
       addToast('error', err.message || 'Failed to approve pass', 'Approval Error');
+      return { success: false, message: err.message };
     }
   };
 
-  const rejectPass = async (passNo, reason = 'Security clearance denied or invalid documents') => {
+  const rejectPass = async (passIdentifier, reason = 'Security clearance denied or invalid documents') => {
     try {
-      const target = passes.find((p) => p.passNo.toUpperCase() === passNo.toUpperCase());
-      if (target && target._id) {
-        await passApi.rejectPass(target._id, reason);
-        await fetchPasses();
-      } else {
-        setPasses((prev) =>
-          prev.map((p) =>
-            p.passNo.toUpperCase() === passNo.toUpperCase()
-              ? { ...p, status: 'Rejected', rejectReason: reason }
-              : p
-          )
-        );
-      }
-      addToast('error', `Pass ${passNo} has been rejected: "${reason}".`, 'Gate Pass Rejected');
+      const cleanId = String(passIdentifier || '').trim().toUpperCase();
+      const target = (passes || []).find(
+        (p) =>
+          (p.passNo && p.passNo.toUpperCase() === cleanId) ||
+          (p.passNumber && p.passNumber.toUpperCase() === cleanId) ||
+          (p._id && String(p._id).toUpperCase() === cleanId) ||
+          (p.id && String(p.id).toUpperCase() === cleanId)
+      );
+      const targetId = target ? (target._id || target.id || target.passNumber || target.passNo) : passIdentifier;
+      await passApi.rejectPass(targetId, reason);
+      await fetchPasses();
+      addToast('error', `Pass ${passIdentifier} has been rejected: "${reason}".`, 'Gate Pass Rejected');
+      return { success: true };
     } catch (err) {
       addToast('error', err.message || 'Failed to reject pass', 'Rejection Error');
+      return { success: false, message: err.message };
     }
   };
 
@@ -563,11 +696,19 @@ export const PassProvider = ({ children }) => {
     return newPass;
   };
 
+  const addLocalPass = (rawPass) => {
+    const normalized = normalizePass(rawPass, 0);
+    if (!normalized) return null;
+    setPasses((prev) => [normalized, ...prev]);
+    return normalized;
+  };
+
   return (
     <PassContext.Provider
       value={{
         passes,
         gates,
+        guardRoster,
         selectedGate,
         setSelectedGate,
         guardProfile,
@@ -577,10 +718,13 @@ export const PassProvider = ({ children }) => {
         login,
         logout,
         registerUser,
+        registerGuard,
+        switchGuardAccount,
         toasts,
         addToast,
         removeToast,
         requestPass,
+        addLocalPass,
         acceptPass,
         rejectPass,
         checkInPass,
@@ -589,7 +733,8 @@ export const PassProvider = ({ children }) => {
         updateGuardProfile,
         fetchPasses,
         fetchGates,
-        fetchGuardProfile
+        fetchGuardProfile,
+        fetchGuardRoster
       }}
     >
       {children}

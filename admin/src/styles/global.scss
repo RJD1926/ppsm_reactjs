@@ -1,6 +1,6 @@
-@import './variables';
-@import './mixins';
-@import './dark-mode';
+@use 'variables' as *;
+@use 'mixins' as *;
+@use 'dark-mode';
 
 * {
   margin: 0;

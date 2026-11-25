@@ -1,6 +1,36 @@
 const mongoose = require('mongoose');
 const Client = require('../models/Client');
 const User = require('../models/User');
+const {
+  normalizeIdProofType,
+  normalizeAndValidateIdProof,
+  normalizeAndValidatePhone,
+  findExistingByPhone,
+  generateNextClientId
+} = require('../utils/clientValidation');
+
+/**
+ * Ensure a normalized ISD + 10-digit phone number is not already registered to another Client or User.
+ */
+const ensureUniqueClientPhone = async (phoneInfo, excludeClientId = null, excludeUserId = null) => {
+  if (!phoneInfo || !phoneInfo.localNumber) return;
+
+  const rawClientId = (excludeClientId && excludeClientId._id) || excludeClientId;
+  const rawUserId = (excludeUserId && excludeUserId._id) || excludeUserId;
+  const clientExclude = rawClientId ? { _id: { $ne: rawClientId } } : {};
+  const userExclude = rawUserId ? { _id: { $ne: rawUserId } } : {};
+
+  const [dupClient, dupUser] = await Promise.all([
+    findExistingByPhone(Client, phoneInfo, clientExclude),
+    findExistingByPhone(User, phoneInfo, userExclude)
+  ]);
+
+  if (dupClient || dupUser) {
+    const err = new Error('Phone number is already registered');
+    err.statusCode = 409;
+    throw err;
+  }
+};
 
 /**
  * Helper to determine if a string is a valid MongoDB ObjectId
@@ -201,18 +231,7 @@ const createClient = async (clientData, creatorUser = null) => {
       throw err;
     }
   } else {
-    // Generate unique clientId: C-XXX
-    let isUnique = false;
-    let attempts = 0;
-    while (!isUnique && attempts < 10) {
-      const randNum = Math.floor(100 + Math.random() * 900);
-      assignedClientId = `C-${randNum}`;
-      const existing = await Client.findOne({ clientId: assignedClientId });
-      if (!existing) {
-        isUnique = true;
-      }
-      attempts++;
-    }
+    assignedClientId = await generateNextClientId(Client);
   }
 
   // Check if userId is valid if passed
@@ -237,20 +256,21 @@ const createClient = async (clientData, creatorUser = null) => {
     }
   }
 
-  // ID proof type normalization
-  let normalizedIdProofType = 'aadhaar';
-  if (idProofType) {
-    const idt = idProofType.toLowerCase().replace(/[\s-]/g, '_');
-    if (['aadhaar', 'passport', 'voter_id', 'driving_license', 'pan_card', 'other'].includes(idt)) {
-      normalizedIdProofType = idt;
-    } else if (idProofType.toLowerCase() === 'voter id') {
-      normalizedIdProofType = 'voter_id';
-    } else if (idProofType.toLowerCase() === 'driving license') {
-      normalizedIdProofType = 'driving_license';
-    } else if (idProofType.toLowerCase() === 'pan card') {
-      normalizedIdProofType = 'pan_card';
-    }
+  // Phone ISD + 10-digit validation and duplicate check
+  const hasPhone = Boolean(phone && String(phone).trim());
+  const phoneInfo = normalizeAndValidatePhone(phone, {
+    countryCode: clientData.countryCode || '+91',
+    required: hasPhone
+  });
+  if (phoneInfo.localNumber) {
+    await ensureUniqueClientPhone(phoneInfo, null, linkedUserId);
   }
+
+  // ID proof normalization & type-specific validation (allow empty if admin omitted it)
+  const hasIdNumber = Boolean(idProofNumber && String(idProofNumber).trim());
+  const validatedIdProof = normalizeAndValidateIdProof(idProofType, idProofNumber, {
+    required: hasIdNumber
+  });
 
   // Status check
   let clientStatus = 'active';
@@ -264,18 +284,88 @@ const createClient = async (clientData, creatorUser = null) => {
     name: name.trim(),
     email: normalizedEmail,
     company: (company || '').trim() || 'Port Logistics Partner',
-    phone: (phone || '').trim(),
+    phone: phoneInfo.formattedPhone,
     designation: (designation || '').trim() || 'Visitor / Contractor',
     gender: normalizedGender,
     dateOfBirth: dateOfBirth ? new Date(dateOfBirth) : null,
-    idProofType: normalizedIdProofType,
-    idProofNumber: (idProofNumber || '').trim(),
+    idProofType: validatedIdProof.idProofType,
+    idProofNumber: validatedIdProof.idProofNumber,
     address: (address || '').trim(),
     status: clientStatus,
     joinedDate: clientData.joinedDate ? new Date(clientData.joinedDate) : new Date()
   });
 
   return client;
+};
+
+/**
+ * Apply shared editable client fields and keep linked User record synchronized.
+ */
+const applyEditableClientFields = async (client, updateData) => {
+  const userSync = {};
+
+  if (updateData.name !== undefined) {
+    const trimmedName = String(updateData.name || '').trim();
+    if (!trimmedName) {
+      const err = new Error('Full name is required');
+      err.statusCode = 400;
+      throw err;
+    }
+    client.name = trimmedName;
+    userSync.name = trimmedName;
+  }
+
+  if (updateData.company !== undefined) {
+    client.company = String(updateData.company || '').trim() || 'Port Logistics Partner';
+  }
+
+  if (updateData.phone !== undefined) {
+    const hasPhone = Boolean(updateData.phone && String(updateData.phone).trim());
+    const phoneInfo = normalizeAndValidatePhone(updateData.phone, {
+      countryCode: updateData.countryCode || '+91',
+      required: hasPhone
+    });
+    if (phoneInfo.localNumber) {
+      await ensureUniqueClientPhone(phoneInfo, client._id, client.userId);
+    }
+    client.phone = phoneInfo.formattedPhone;
+    userSync.phone = client.phone;
+  }
+
+  if (updateData.designation !== undefined) {
+    client.designation = String(updateData.designation || '').trim();
+  }
+
+  if (updateData.gender) {
+    const g = String(updateData.gender).toLowerCase().replace(/[\s-]+/g, '_');
+    if (['male', 'female', 'other', 'prefer_not_to_say'].includes(g)) {
+      client.gender = g;
+    }
+  }
+
+  if (updateData.dateOfBirth !== undefined) {
+    client.dateOfBirth = updateData.dateOfBirth ? new Date(updateData.dateOfBirth) : null;
+  }
+
+  if (updateData.idProofType !== undefined || updateData.idProofNumber !== undefined) {
+    const nextType = updateData.idProofType
+      ? normalizeIdProofType(updateData.idProofType)
+      : client.idProofType;
+    const nextNumber =
+      updateData.idProofNumber !== undefined ? updateData.idProofNumber : client.idProofNumber;
+    const hasNumber = Boolean(nextNumber && String(nextNumber).trim());
+    const validated = normalizeAndValidateIdProof(nextType, nextNumber, { required: hasNumber });
+    client.idProofType = validated.idProofType;
+    client.idProofNumber = validated.idProofNumber;
+  }
+
+  if (updateData.address !== undefined) {
+    client.address = String(updateData.address || '').trim();
+  }
+
+  if (client.userId && Object.keys(userSync).length > 0) {
+    await User.findByIdAndUpdate(client.userId._id || client.userId, userSync);
+  }
 };
 
 /**
@@ -286,48 +376,7 @@ const updateClient = async (id, updateData, requestingUser) => {
 
   const isAdmin = requestingUser && requestingUser.role === 'admin';
 
-  // Apply updates
-  if (updateData.name && updateData.name.trim()) {
-    client.name = updateData.name.trim();
-  }
-
-  if (updateData.company !== undefined) {
-    client.company = updateData.company.trim();
-  }
-
-  if (updateData.phone !== undefined) {
-    client.phone = updateData.phone.trim();
-  }
-
-  if (updateData.designation !== undefined) {
-    client.designation = updateData.designation.trim();
-  }
-
-  if (updateData.gender) {
-    const g = updateData.gender.toLowerCase().replace(/[\s-]/g, '_');
-    if (['male', 'female', 'other', 'prefer_not_to_say'].includes(g)) {
-      client.gender = g;
-    }
-  }
-
-  if (updateData.dateOfBirth !== undefined) {
-    client.dateOfBirth = updateData.dateOfBirth ? new Date(updateData.dateOfBirth) : null;
-  }
-
-  if (updateData.idProofType) {
-    const idt = updateData.idProofType.toLowerCase().replace(/[\s-]/g, '_');
-    if (['aadhaar', 'passport', 'voter_id', 'driving_license', 'pan_card', 'other'].includes(idt)) {
-      client.idProofType = idt;
-    }
-  }
-
-  if (updateData.idProofNumber !== undefined) {
-    client.idProofNumber = updateData.idProofNumber.trim();
-  }
-
-  if (updateData.address !== undefined) {
-    client.address = updateData.address.trim();
-  }
+  await applyEditableClientFields(client, updateData);
 
   // Admin-only fields
   if (isAdmin) {
@@ -386,59 +435,49 @@ const updateClientProfile = async (userId, userEmail, updateData) => {
   }
 
   if (!client) {
-    // If no client record exists yet for this registered user, auto-create one
     const user = await User.findById(userId);
+    const hasPhone = Boolean(updateData.phone && String(updateData.phone).trim());
+    const phoneInfo = normalizeAndValidatePhone(
+      hasPhone ? updateData.phone : (user && user.phone) || '',
+      { countryCode: updateData.countryCode || '+91', required: hasPhone }
+    );
+    if (phoneInfo.localNumber) {
+      await ensureUniqueClientPhone(phoneInfo, null, userId);
+    }
+    const hasId = Boolean(updateData.idProofNumber && String(updateData.idProofNumber).trim());
+    const validatedIdProof = normalizeAndValidateIdProof(
+      updateData.idProofType || 'aadhaar',
+      updateData.idProofNumber || '',
+      { required: hasId }
+    );
+    const nextName =
+      (updateData.name && String(updateData.name).trim()) || (user && user.name) || 'Visitor';
+    const nextClientId = await generateNextClientId(Client);
+
     client = await Client.create({
       userId,
-      name: (user && user.name) || updateData.name || 'Visitor',
+      clientId: nextClientId,
+      name: nextName,
       email: (user && user.email) || userEmail,
-      phone: (user && user.phone) || updateData.phone || '',
-      company: updateData.company || 'Port Logistics Partner',
-      designation: updateData.designation || 'Visitor / Contractor',
+      phone: phoneInfo.formattedPhone || (user && user.phone) || '',
+      company: String(updateData.company || '').trim() || 'Port Logistics Partner',
+      designation: String(updateData.designation || '').trim() || 'Visitor / Contractor',
       gender: updateData.gender || 'male',
       dateOfBirth: updateData.dateOfBirth ? new Date(updateData.dateOfBirth) : null,
-      idProofType: updateData.idProofType || 'aadhaar',
-      idProofNumber: updateData.idProofNumber || '',
-      address: updateData.address || '',
+      idProofType: validatedIdProof.idProofType,
+      idProofNumber: validatedIdProof.idProofNumber,
+      address: String(updateData.address || '').trim(),
       status: 'active'
+    });
+
+    await User.findByIdAndUpdate(userId, {
+      name: client.name,
+      ...(client.phone ? { phone: client.phone } : {})
     });
     return client;
   }
 
-  // Update allowed fields
-  if (updateData.name && updateData.name.trim()) {
-    client.name = updateData.name.trim();
-  }
-  if (updateData.phone !== undefined) {
-    client.phone = updateData.phone.trim();
-  }
-  if (updateData.company !== undefined) {
-    client.company = updateData.company.trim();
-  }
-  if (updateData.designation !== undefined) {
-    client.designation = updateData.designation.trim();
-  }
-  if (updateData.gender) {
-    const g = updateData.gender.toLowerCase().replace(/[\s-]/g, '_');
-    if (['male', 'female', 'other', 'prefer_not_to_say'].includes(g)) {
-      client.gender = g;
-    }
-  }
-  if (updateData.dateOfBirth !== undefined) {
-    client.dateOfBirth = updateData.dateOfBirth ? new Date(updateData.dateOfBirth) : null;
-  }
-  if (updateData.idProofType) {
-    const idt = updateData.idProofType.toLowerCase().replace(/[\s-]/g, '_');
-    if (['aadhaar', 'passport', 'voter_id', 'driving_license', 'pan_card', 'other'].includes(idt)) {
-      client.idProofType = idt;
-    }
-  }
-  if (updateData.idProofNumber !== undefined) {
-    client.idProofNumber = updateData.idProofNumber.trim();
-  }
-  if (updateData.address !== undefined) {
-    client.address = updateData.address.trim();
-  }
+  await applyEditableClientFields(client, updateData);
 
   await client.save();
   return client;

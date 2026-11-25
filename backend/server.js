@@ -1,8 +1,45 @@
 const express = require('express');
 const cors = require('cors');
 const dotenv = require('dotenv');
-const mongoose = require('mongoose');
 const connectDB = require('./config/db');
+
+// Load environment variables
+dotenv.config();
+
+const app = express();
+
+// CORS configuration
+const allowedOrigins = process.env.CLIENT_URL
+  ? process.env.CLIENT_URL.split(',').map((origin) => origin.trim())
+  : ['http://localhost:3000', 'http://localhost:5173', 'http://localhost:5174'];
+
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      // Allow requests with no origin (like mobile apps, curl, or Postman)
+      if (!origin || allowedOrigins.includes(origin) || allowedOrigins.includes('*')) {
+        return callback(null, true);
+      }
+      // In development, allow other local ports for convenience
+      if (process.env.NODE_ENV !== 'production') {
+        return callback(null, true);
+      }
+      return callback(new Error(`Origin ${origin} not allowed by CORS`));
+    },
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization']
+  })
+);
+
+// Body parser middleware
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+// Rate limiters
+const { authRateLimiter, verificationRateLimiter } = require('./middleware/rateLimitMiddleware');
+
+// Route imports
 const authRoutes = require('./routes/authRoutes');
 const clientRoutes = require('./routes/clientRoutes');
 const guardRoutes = require('./routes/guardRoutes');
@@ -10,141 +47,67 @@ const gateRoutes = require('./routes/gateRoutes');
 const passRoutes = require('./routes/passRoutes');
 const passVerificationRoutes = require('./routes/passVerificationRoutes');
 const reportRoutes = require('./routes/reportRoutes');
-const { authRateLimiter, verificationRateLimiter } = require('./middleware/rateLimitMiddleware');
-const { notFound, errorHandler } = require('./middleware/errorMiddleware');
 
-// Load environment variables
-dotenv.config();
-
-// Startup validation for required production environment variables
-if (process.env.NODE_ENV === 'production') {
-  const missingVars = [];
-  if (!process.env.MONGO_URI || process.env.MONGO_URI.includes('your_') || process.env.MONGO_URI.includes('localhost')) {
-    missingVars.push('MONGO_URI (must be a valid production MongoDB URI)');
-  }
-  if (!process.env.JWT_SECRET || process.env.JWT_SECRET === 'your_jwt_secret_key_here' || process.env.JWT_SECRET.length < 16) {
-    missingVars.push('JWT_SECRET (must be a strong secret of at least 16 characters in production)');
-  }
-
-  if (missingVars.length > 0) {
-    console.error('FATAL STARTUP ERROR: Missing or insecure production environment configuration:');
-    missingVars.forEach((v) => console.error(`  - ${v}`));
-    process.exit(1);
-  }
-}
-
-const app = express();
-const PORT = process.env.PORT || 5000;
-
-// Connect to MongoDB
-connectDB();
-
-// Express Security Hardening: Disable X-Powered-By header
-app.disable('x-powered-by');
-
-// Security Headers Middleware
-app.use((req, res, next) => {
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
-  res.setHeader('X-XSS-Protection', '1; mode=block');
-  if (process.env.NODE_ENV === 'production') {
-    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
-  }
-  next();
-});
-
-// CORS Configuration
-const allowedOrigins = (process.env.CLIENT_URL || '')
-  .split(',')
-  .map((origin) => origin.trim())
-  .filter(Boolean);
-
-const corsOptions = {
-  origin: function (origin, callback) {
-    if (!origin) return callback(null, true);
-    if (allowedOrigins.length === 0 || allowedOrigins.includes(origin)) {
-      return callback(null, true);
-    }
-    if (process.env.NODE_ENV === 'production') {
-      return callback(new Error('CORS blocked: Origin not authorized by security policy'));
-    }
-    return callback(null, true); // Permissive in local dev while passing headers
-  },
-  credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization']
-};
-
-app.use(cors(corsOptions));
-
-// Body parser with payload size protection
-app.use(express.json({ limit: '1mb' }));
-app.use(express.urlencoded({ extended: true, limit: '1mb' }));
-
-// Health Check Endpoint (Operational metrics without secret leakage)
-app.get('/api/health', (req, res) => {
-  const dbState = mongoose.connection.readyState;
-  const dbStatusMap = {
-    0: 'disconnected',
-    1: 'connected',
-    2: 'connecting',
-    3: 'disconnecting'
-  };
-
-  const isHealthy = dbState === 1;
-
-  res.status(isHealthy ? 200 : 503).json({
-    success: isHealthy,
-    status: isHealthy ? 'healthy' : 'degraded',
-    process: 'up',
-    uptime: Math.floor(process.uptime()),
-    database: dbStatusMap[dbState] || 'unknown',
-    environment: process.env.NODE_ENV || 'development',
+// Health check / root endpoint
+app.get('/', (req, res) => {
+  res.json({
+    success: true,
+    message: 'Port Pass Management System (PPMS) API is running',
+    version: '1.0.0',
     timestamp: new Date().toISOString()
   });
 });
 
-// Primary REST API Routes with Rate Limiting on sensitive endpoints
-app.use('/api/auth/login', authRateLimiter);
-app.use('/api/auth/register', authRateLimiter);
-app.use('/api/auth', authRoutes);
+app.get('/api/health', (req, res) => {
+  res.json({
+    status: 'healthy',
+    uptime: process.uptime(),
+    timestamp: new Date().toISOString()
+  });
+});
+
+// Mount API routes
+app.use('/api/auth', authRateLimiter, authRoutes);
 app.use('/api/clients', clientRoutes);
 app.use('/api/guards', guardRoutes);
 app.use('/api/gates', gateRoutes);
 app.use('/api/passes', passRoutes);
-app.use('/api/pass-verifications/verify', verificationRateLimiter);
-app.use('/api/pass-verifications', passVerificationRoutes);
+app.use('/api/pass-verifications', verificationRateLimiter, passVerificationRoutes);
 app.use('/api/reports', reportRoutes);
 
-// Centralized error handling
+// Error handling middleware
+const { notFound, errorHandler } = require('./middleware/errorMiddleware');
 app.use(notFound);
 app.use(errorHandler);
 
-// Server startup & Graceful Shutdown management
-let server;
+const PORT = process.env.PORT || 5000;
 
-if (process.env.NODE_ENV !== 'test') {
-  server = app.listen(PORT, () => {
-    console.log(`PPMS Express Server running on port ${PORT}`);
+// Start server when run directly
+if (require.main === module) {
+  // Connect to MongoDB
+  connectDB().then(() => {
+    const seedDefaults = require('./utils/seedData');
+    seedDefaults();
+  }).catch((err) => {
+    console.error('Failed to initialize database defaults:', err.message);
   });
 
-  const handleGracefulShutdown = (signal) => {
-    console.log(`\nReceived ${signal}. Gracefully shutting down PPMS server...`);
-    if (server) {
-      server.close(() => {
-        console.log('HTTP server closed.');
-        mongoose.connection.close(false).then(() => {
-          console.log('MongoDB connection closed cleanly.');
-          process.exit(0);
-        });
-      });
-    } else {
-      process.exit(0);
-    }
-  };
+  const server = app.listen(PORT, () => {
+    console.log(`PPMS Backend Server running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`);
+  });
 
-  process.on('SIGTERM', () => handleGracefulShutdown('SIGTERM'));
-  process.on('SIGINT', () => handleGracefulShutdown('SIGINT'));
+  // Handle uncaught exceptions and unhandled rejections
+  process.on('uncaughtException', (err) => {
+    console.error('Uncaught Exception Error:', err);
+  });
+
+  process.on('unhandledRejection', (err) => {
+    console.error('Unhandled Rejection Error:', err);
+  });
+
+  process.on('exit', (code) => {
+    console.log(`PPMS Backend process exited with code: ${code}`);
+  });
 }
 
 module.exports = app;

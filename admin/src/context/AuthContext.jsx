@@ -81,6 +81,23 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const updateUserProfile = async (profileData) => {
+    try {
+      const res = await authApi.updateMe(profileData);
+      const updatedUser = res?.user || res;
+      if (updatedUser) {
+        setCurrentUser(updatedUser);
+        try {
+          localStorage.setItem('portpass_admin_user', JSON.stringify(updatedUser));
+        } catch {}
+      }
+      return { success: true, user: updatedUser };
+    } catch (err) {
+      const msg = err.message || 'Failed to update administrator profile.';
+      return { success: false, message: msg };
+    }
+  };
+
   const logout = async () => {
     try {
       await authApi.logout();
@@ -100,7 +117,8 @@ export const AuthProvider = ({ children }) => {
         loading,
         login,
         logout,
-        verifySession
+        verifySession,
+        updateUserProfile
       }}
     >
       {children}

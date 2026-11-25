@@ -1,4 +1,4 @@
-@import '../../../styles/base/variables';
+@use '../../../styles/base/variables' as *;
 
 .ppms-check-pass-status-page {
   display: flex;
@@ -76,9 +76,14 @@
         cursor: pointer;
         transition: background 0.15s ease, transform 0.15s ease;
 
-        &:hover {
+        &:hover:not(:disabled) {
           background: #059669;
           transform: translateY(-1px);
+        }
+
+        &:disabled {
+          opacity: 0.65;
+          cursor: not-allowed;
         }
       }
 
@@ -92,8 +97,13 @@
         font-size: 0.85rem;
         cursor: pointer;
 
-        &:hover {
+        &:hover:not(:disabled) {
           background: #e2e8f0;
+        }
+
+        &:disabled {
+          opacity: 0.65;
+          cursor: not-allowed;
         }
       }
     }
@@ -449,10 +459,55 @@
           }
 
           .no-passes-cell {
-            padding: 40px;
-            text-align: left;
+            padding: 32px 24px;
+            text-align: center;
             color: #475569;
             font-size: 0.92rem;
+
+            .empty-passes-state {
+              display: flex;
+              flex-direction: column;
+              align-items: center;
+              gap: 12px;
+
+              .empty-state-actions {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                gap: 10px;
+                flex-wrap: wrap;
+              }
+
+              .btn-show-all-gates {
+                padding: 7px 14px;
+                background: #0284c7;
+                color: #ffffff;
+                border: none;
+                border-radius: 5px;
+                font-size: 0.84rem;
+                font-weight: 600;
+                cursor: pointer;
+
+                &:hover {
+                  background: #0369a1;
+                }
+              }
+
+              .btn-reset-filters {
+                padding: 7px 14px;
+                background: #f1f5f9;
+                color: #334155;
+                border: 1px solid #cbd5e1;
+                border-radius: 5px;
+                font-size: 0.84rem;
+                font-weight: 600;
+                cursor: pointer;
+
+                &:hover {
+                  background: #e2e8f0;
+                }
+              }
+            }
           }
         }
       }
@@ -661,7 +716,7 @@
         }
 
         select {
-          flex: 0 1 120px;
+          flex: 0 1 150px;
         }
       }
     }

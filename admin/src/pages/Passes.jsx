@@ -1,12 +1,13 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
-import { MdConfirmationNumber, MdSearch, MdRefresh, MdVisibility } from 'react-icons/md';
+import { MdConfirmationNumber, MdSearch, MdRefresh, MdVisibility, MdDownload } from 'react-icons/md';
 import Card from '../components/Card/Card';
 import Table from '../components/Table/Table';
 import Modal from '../components/Modal/Modal';
 import Button from '../components/Button/Button';
 import Toast from '../components/Toast/Toast';
 import { passApi } from '../config/api';
+import { formatIdProofLabel } from '../utils/idProof';
 
 const Passes = () => {
   const [passes, setPasses] = useState([]);
@@ -67,10 +68,13 @@ const Passes = () => {
             id: p.passNumber || p._id,
             _id: p._id,
             passNumber: p.passNumber,
+            visitorId: visitorObj.clientId || p.clientId || '—',
             visitor: visitorName,
             email,
             phone,
             company,
+            idProofType: p.idProofType || visitorObj.idProofType || 'aadhaar',
+            idProofNumber: p.idProofNumber || visitorObj.idProofNumber || '',
             type: p.passType ? p.passType.toUpperCase() : 'STANDARD',
             purpose: p.purpose || 'Port Operations & Access',
             destination: p.destination || p.destinationBerth || 'Berth 1 - Main Terminal',
@@ -119,6 +123,38 @@ const Passes = () => {
     }
   };
 
+  const handleExportCsv = () => {
+    if (!passes || passes.length === 0) {
+      showToast('No pass records available to export.', 'error');
+      return;
+    }
+    const headers = ['Pass ID', 'Visitor ID', 'Visitor Name', 'Company', 'Gate', 'Status', 'Check In', 'Check Out', 'ID Proof'];
+    const escapeCell = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+    const rows = passes.map((p) => [
+      p.id,
+      p.visitorId,
+      p.visitor,
+      p.company,
+      p.gate,
+      p.status,
+      p.checkIn,
+      p.checkOut,
+      `${formatIdProofLabel(p.idProofType)} ${p.idProofNumber}`.trim()
+    ].map(escapeCell).join(','));
+
+    const csvContent = [headers.join(','), ...rows].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `ppms-passes-${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    showToast(`Exported ${passes.length} pass records to CSV.`);
+  };
+
   const columns = [
     {
       header: 'Pass ID',
@@ -140,7 +176,12 @@ const Passes = () => {
       header: 'Visitor / Holder',
       cell: (row) => (
         <div style={{ display: 'flex', flexDirection: 'column' }}>
-          <span style={{ fontWeight: '600', color: '#1e293b' }}>{row.visitor}</span>
+          <span style={{ fontWeight: '600', color: '#1e293b' }}>
+            {row.visitor}{' '}
+            {row.visitorId && row.visitorId !== '—' && (
+              <span style={{ fontSize: '0.75rem', color: '#0284c7', fontWeight: 700 }}>({row.visitorId})</span>
+            )}
+          </span>
           <span style={{ fontSize: '0.8rem', color: '#64748b' }}>{row.company}</span>
         </div>
       )
@@ -220,17 +261,30 @@ const Passes = () => {
             </div>
           </div>
 
-          <button
-            onClick={() => fetchPasses()}
-            style={{
-              display: 'flex', alignItems: 'center', gap: '0.35rem', borderRadius: '6px',
-              padding: '0.6rem 1rem', background: '#f8fafc', color: '#0f172a', border: '1px solid #cbd5e1',
-              fontWeight: '500', fontSize: '0.9rem', cursor: 'pointer'
-            }}
-            title="Refresh Passes List"
-          >
-            <MdRefresh size={18} /> Refresh
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+            <button
+              onClick={handleExportCsv}
+              style={{
+                display: 'flex', alignItems: 'center', gap: '0.35rem', borderRadius: '6px',
+                padding: '0.6rem 1rem', background: '#1e6496', color: 'white', border: 'none',
+                fontWeight: '500', fontSize: '0.9rem', cursor: 'pointer'
+              }}
+              title="Export Passes CSV"
+            >
+              <MdDownload size={18} /> Export CSV
+            </button>
+            <button
+              onClick={() => fetchPasses()}
+              style={{
+                display: 'flex', alignItems: 'center', gap: '0.35rem', borderRadius: '6px',
+                padding: '0.6rem 1rem', background: '#f8fafc', color: '#0f172a', border: '1px solid #cbd5e1',
+                fontWeight: '500', fontSize: '0.9rem', cursor: 'pointer'
+              }}
+              title="Refresh Passes List"
+            >
+              <MdRefresh size={18} /> Refresh
+            </button>
+          </div>
         </div>
 
         {/* Filter Bar */}
@@ -300,8 +354,18 @@ const Passes = () => {
         >
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
             <div>
+              <strong style={{ display: 'block', fontSize: '0.8rem', color: '#64748b' }}>Visitor ID:</strong>
+              <span style={{ fontSize: '0.95rem', fontWeight: 700, color: '#0284c7' }}>{selectedPass.visitorId || '—'}</span>
+            </div>
+            <div>
               <strong style={{ display: 'block', fontSize: '0.8rem', color: '#64748b' }}>Visitor Name:</strong>
               <span style={{ fontSize: '0.95rem', fontWeight: 600, color: '#0f172a' }}>{selectedPass.visitor}</span>
+            </div>
+            <div>
+              <strong style={{ display: 'block', fontSize: '0.8rem', color: '#64748b' }}>Govt ID Proof:</strong>
+              <span style={{ fontSize: '0.95rem', color: '#0f172a' }}>
+                {formatIdProofLabel(selectedPass.idProofType)}: {selectedPass.idProofNumber || 'Not Provided'}
+              </span>
             </div>
             <div>
               <strong style={{ display: 'block', fontSize: '0.8rem', color: '#64748b' }}>Company:</strong>

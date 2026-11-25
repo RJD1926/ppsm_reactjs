@@ -36,7 +36,6 @@ const Sidebar = ({ isCollapsed }) => {
   return (
     <aside className={`sidebar glass-panel ${isCollapsed ? 'collapsed' : ''}`}>
       <div className="sidebar-brand">
-        <img src="/src/assets/portpass_logo.jpg" alt="PortPass Logo" className="logo-icon" style={{ width: '40px', height: '40px', objectFit: 'contain', borderRadius: '4px' }} onError={(e) => { e.target.style.display = 'none'; }} />
         {!isCollapsed && <span className="logo-text">PortPass</span>}
       </div>
 

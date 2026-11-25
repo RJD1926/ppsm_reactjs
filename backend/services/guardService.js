@@ -2,6 +2,113 @@ const mongoose = require('mongoose');
 const Guard = require('../models/Guard');
 const Gate = require('../models/Gate');
 const User = require('../models/User');
+const Client = require('../models/Client');
+const {
+  normalizeAndValidateIdProof,
+  normalizeAndValidatePhone,
+  findExistingByPhone,
+  parseStoredPhone
+} = require('../utils/clientValidation');
+
+/**
+ * Resolve a Gate document by ObjectId, gateCode (e.g. GATE-B), or gate name.
+ */
+const resolveGateByInput = async (gateInput) => {
+  if (!gateInput) return null;
+  const raw = String(gateInput).trim();
+  if (!raw) return null;
+
+  if (isValidObjectId(raw)) {
+    const byId = await Gate.findById(raw);
+    if (byId) return byId;
+  }
+
+  let targetGate = await Gate.findOne({
+    $or: [
+      { gateCode: raw.toUpperCase() },
+      { name: { $regex: `^${raw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, $options: 'i' } }
+    ]
+  });
+
+  if (!targetGate) {
+    const gateMatch = raw.match(/^(?:gate[\s-]*)?([A-Z])$/i);
+    if (gateMatch) {
+      targetGate = await Gate.findOne({ gateLetter: gateMatch[1].toUpperCase() });
+    }
+  }
+
+  return targetGate;
+};
+
+/**
+ * Assign or unassign a Gate on a Guard document and sync Gate.assignedGuard.
+ */
+const applyGateAssignment = async (guard, targetGateInput) => {
+  if (
+    !targetGateInput ||
+    ['unassign', 'null', 'unassigned gate', 'unassigned'].includes(String(targetGateInput).trim().toLowerCase())
+  ) {
+    if (guard.assignedGate) {
+      await Gate.findByIdAndUpdate(guard.assignedGate._id || guard.assignedGate, {
+        assignedGuard: null
+      });
+    }
+    guard.assignedGate = null;
+    guard.assignedGateName = 'Unassigned';
+    return;
+  }
+
+  const targetGate = await resolveGateByInput(targetGateInput);
+  if (targetGate) {
+    if (guard.assignedGate && String(guard.assignedGate._id || guard.assignedGate) !== String(targetGate._id)) {
+      await Gate.findByIdAndUpdate(guard.assignedGate._id || guard.assignedGate, { assignedGuard: null });
+    }
+    guard.assignedGate = targetGate._id;
+    guard.assignedGateName = targetGate.name;
+    targetGate.assignedGuard = guard._id;
+    await targetGate.save();
+  }
+};
+
+/**
+ * Ensure a normalized ISD + 10-digit phone number is not already assigned to another Guard or User
+ * (allowing unchanged seeded numbers during non-phone edits).
+ */
+const ensureUniqueGuardPhone = async (
+  phoneInfo,
+  excludeGuardId = null,
+  excludeUserId = null,
+  existingPhone = ''
+) => {
+  if (!phoneInfo || !phoneInfo.localNumber) return;
+
+  if (existingPhone) {
+    const currentParsed = parseStoredPhone(existingPhone);
+    if (
+      currentParsed.countryCode === phoneInfo.countryCode &&
+      currentParsed.localNumber === phoneInfo.localNumber
+    ) {
+      return;
+    }
+  }
+
+  const rawGuardId = (excludeGuardId && excludeGuardId._id) || excludeGuardId;
+  const rawUserId = (excludeUserId && excludeUserId._id) || excludeUserId;
+  const guardExclude = rawGuardId ? { _id: { $ne: rawGuardId } } : {};
+  const userExclude = rawUserId ? { _id: { $ne: rawUserId } } : {};
+
+  const [dupGuard, dupUser, dupClient] = await Promise.all([
+    findExistingByPhone(Guard, phoneInfo, guardExclude),
+    findExistingByPhone(User, phoneInfo, userExclude),
+    findExistingByPhone(Client, phoneInfo, rawUserId ? { userId: { $ne: rawUserId } } : {})
+  ]);
+
+  if (dupGuard || dupUser || dupClient) {
+    const err = new Error('Phone number is already registered');
+    err.statusCode = 409;
+    throw err;
+  }
+};
 
 /**
  * Helper to determine if a string is a valid MongoDB ObjectId
@@ -14,11 +121,11 @@ const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id) && String(ne
 const normalizeShift = (shift) => {
   if (!shift) return { shift: 'day', shiftDisplay: 'Day Shift (06:00 - 18:00)' };
   const s = shift.toLowerCase();
-  if (s.includes('night') || s.includes('22:00') || s.includes('18:00 - 06:00')) {
-    return { shift: 'night', shiftDisplay: shift.trim() || 'Night Shift (18:00 - 06:00)' };
-  }
   if (s.includes('evening') || s.includes('14:00 - 22:00')) {
     return { shift: 'evening', shiftDisplay: shift.trim() || 'Evening Shift (14:00 - 22:00)' };
+  }
+  if (s.includes('night') || s.includes('18:00 - 06:00') || s.includes('22:00 - 06:00')) {
+    return { shift: 'night', shiftDisplay: shift.trim() || 'Night Shift (18:00 - 06:00)' };
   }
   if (s.includes('24/7') || s.includes('rotation') || s.includes('rotating')) {
     return { shift: 'rotating_24_7', shiftDisplay: shift.trim() || '24/7 Security Rotation' };
@@ -198,6 +305,30 @@ const getGuardByUserId = async (userId, userEmail = null) => {
   }
 
   if (!guard) {
+    const userDoc = await User.findById(userId);
+    if (userDoc && (userDoc.role === 'guard' || userDoc.role === 'admin')) {
+      const defaultGate = await Gate.findOne({ gateCode: 'GATE-A' });
+      guard = await Guard.create({
+        userId: userDoc._id,
+        name: userDoc.name,
+        email: userDoc.email,
+        phone: userDoc.phone || '+91 98240 55667',
+        badgeNumber: 'PP-SEC-101',
+        assignedGate: defaultGate ? defaultGate._id : null,
+        assignedGateName: defaultGate ? defaultGate.name : 'Gate A - North Terminal',
+        assignedGateCode: 'GATE-A',
+        status: 'on_duty',
+        shift: 'day',
+        shiftDisplay: 'Day Shift (06:00 - 18:00)',
+        clearanceLevel: 'Level 4 - High Security'
+      });
+      guard = await Guard.findById(guard._id)
+        .populate('userId', 'name email role status')
+        .populate('assignedGate', 'gateCode gateLetter name sector status clearanceLevel');
+    }
+  }
+
+  if (!guard) {
     const err = new Error('Guard profile not found for the authenticated user');
     err.statusCode = 404;
     throw err;
@@ -294,39 +425,34 @@ const createGuard = async (guardData) => {
     }
   }
 
-  // Resolve assigned gate if passed
+  // Resolve assigned gate if passed (defaulting to Gate A if omitted)
   let resolvedGateId = null;
   let resolvedGateName = 'Gate A - North Terminal';
-  let targetGate = null;
+  const targetGate = await resolveGateByInput(assignedGate || guardData.gate || 'GATE-A');
 
-  if (assignedGate) {
-    if (isValidObjectId(assignedGate)) {
-      targetGate = await Gate.findById(assignedGate);
-    }
-    if (!targetGate) {
-      targetGate = await Gate.findOne({
-        $or: [
-          { gateCode: String(assignedGate).trim().toUpperCase() },
-          { name: { $regex: String(assignedGate).trim(), $options: 'i' } }
-        ]
-      });
-    }
-    if (targetGate) {
-      resolvedGateId = targetGate._id;
-      resolvedGateName = targetGate.name;
-    }
+  if (targetGate) {
+    resolvedGateId = targetGate._id;
+    resolvedGateName = targetGate.name;
   }
 
   const { shift: normShift, shiftDisplay: normShiftDisplay } = normalizeShift(shift || shiftDisplay);
   const normStatus = normalizeGuardStatus(status);
 
-  // Normalize ID proof type
-  let normalizedIdProofType = 'aadhaar';
-  if (idProofType) {
-    const idt = idProofType.toLowerCase().replace(/[\s-]/g, '_');
-    if (['aadhaar', 'passport', 'voter_id', 'driving_license', 'pan_card', 'other'].includes(idt)) {
-      normalizedIdProofType = idt;
-    }
+  // Normalize & validate ID proof
+  const hasIdNumber = Boolean(idProofNumber && String(idProofNumber).trim());
+  const validatedIdProof = normalizeAndValidateIdProof(idProofType, idProofNumber, {
+    required: hasIdNumber
+  });
+  const normalizedIdProofType = validatedIdProof.idProofType;
+
+  // Phone ISD + 10-digit validation and duplicate check (when provided)
+  const hasPhone = Boolean(phone && String(phone).trim());
+  const phoneInfo = normalizeAndValidatePhone(phone, {
+    countryCode: guardData.countryCode || '+91',
+    required: hasPhone
+  });
+  if (phoneInfo.localNumber) {
+    await ensureUniqueGuardPhone(phoneInfo);
   }
 
   // 1. Create User account with role 'guard'
@@ -339,7 +465,7 @@ const createGuard = async (guardData) => {
       email: normalizedEmail,
       passwordHash,
       role: 'guard',
-      phone: (phone || '').trim(),
+      phone: phoneInfo.formattedPhone,
       status: normStatus === 'inactive' ? 'inactive' : 'active'
     });
 
@@ -349,7 +475,7 @@ const createGuard = async (guardData) => {
       badgeNumber: assignedBadge,
       name: name.trim(),
       email: normalizedEmail,
-      phone: (phone || '').trim(),
+      phone: phoneInfo.formattedPhone,
       address: (address || '').trim(),
       assignedGate: resolvedGateId,
       assignedGateName: resolvedGateName,
@@ -358,7 +484,7 @@ const createGuard = async (guardData) => {
       status: normStatus,
       clearanceLevel: (clearanceLevel || '').trim() || 'Level 4 - High Security Maritime Access',
       idProofType: normalizedIdProofType,
-      idProofNumber: (idProofNumber || '').trim(),
+      idProofNumber: validatedIdProof.idProofNumber,
       joinedAt: guardData.joinedAt ? new Date(guardData.joinedAt) : new Date()
     });
 
@@ -379,6 +505,43 @@ const createGuard = async (guardData) => {
 };
 
 /**
+ * Validate and synchronize guard email update across Guard and linked User collections.
+ */
+const syncGuardEmail = async (guard, nextEmailRaw, fallbackUserId = null) => {
+  if (nextEmailRaw === undefined) return;
+  const normalizedEmail = String(nextEmailRaw || '').trim().toLowerCase();
+  if (!normalizedEmail) {
+    const err = new Error('Email address is required');
+    err.statusCode = 400;
+    throw err;
+  }
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (!emailRegex.test(normalizedEmail)) {
+    const err = new Error('Please enter a valid email address');
+    err.statusCode = 400;
+    throw err;
+  }
+  if (normalizedEmail === guard.email) return;
+
+  const targetUserId = (guard.userId && (guard.userId._id || guard.userId)) || fallbackUserId;
+  const [dupUser, dupGuard] = await Promise.all([
+    User.findOne({ email: normalizedEmail }),
+    Guard.findOne({ email: normalizedEmail, _id: { $ne: guard._id } })
+  ]);
+
+  if ((dupUser && (!targetUserId || String(dupUser._id) !== String(targetUserId))) || dupGuard) {
+    const err = new Error(`Email '${normalizedEmail}' is already taken`);
+    err.statusCode = 409;
+    throw err;
+  }
+
+  guard.email = normalizedEmail;
+  if (targetUserId) {
+    await User.findByIdAndUpdate(targetUserId, { email: normalizedEmail });
+  }
+};
+
+/**
  * Update Guard details (Admin only)
  */
 const updateGuard = async (id, updateData) => {
@@ -392,7 +555,15 @@ const updateGuard = async (id, updateData) => {
   }
 
   if (updateData.phone !== undefined) {
-    guard.phone = updateData.phone.trim();
+    const hasPhone = Boolean(updateData.phone && String(updateData.phone).trim());
+    const phoneInfo = normalizeAndValidatePhone(updateData.phone, {
+      countryCode: updateData.countryCode || '+91',
+      required: hasPhone
+    });
+    if (phoneInfo.localNumber) {
+      await ensureUniqueGuardPhone(phoneInfo, guard._id, guard.userId, guard.phone);
+    }
+    guard.phone = phoneInfo.formattedPhone;
     if (guard.userId) {
       await User.findByIdAndUpdate(guard.userId._id || guard.userId, { phone: guard.phone });
     }
@@ -434,21 +605,7 @@ const updateGuard = async (id, updateData) => {
     }
   }
 
-  if (updateData.email && updateData.email.trim()) {
-    const normalizedEmail = updateData.email.trim().toLowerCase();
-    if (normalizedEmail !== guard.email) {
-      const dupUser = await User.findOne({ email: normalizedEmail });
-      if (dupUser && String(dupUser._id) !== String(guard.userId?._id || guard.userId)) {
-        const err = new Error(`Email '${normalizedEmail}' is already taken`);
-        err.statusCode = 409;
-        throw err;
-      }
-      guard.email = normalizedEmail;
-      if (guard.userId) {
-        await User.findByIdAndUpdate(guard.userId._id || guard.userId, { email: normalizedEmail });
-      }
-    }
-  }
+  await syncGuardEmail(guard, updateData.email);
 
   if (updateData.badgeNumber && updateData.badgeNumber.trim()) {
     const newBadge = updateData.badgeNumber.trim().toUpperCase();
@@ -463,39 +620,72 @@ const updateGuard = async (id, updateData) => {
     }
   }
 
+  // Handle gate assignment directly within updateGuard
+  if (updateData.assignedGate !== undefined || updateData.gate !== undefined) {
+    const targetGateInput = updateData.assignedGate !== undefined ? updateData.assignedGate : updateData.gate;
+    await applyGateAssignment(guard, targetGateInput);
+  }
+
   await guard.save();
   return await getGuardById(guard._id);
 };
 
 /**
- * Update authenticated Guard's own profile (whitelisted fields only)
+ * Update authenticated Guard's own profile (name, email, phone, address, ID proof, shift, and gate station)
  */
 const updateGuardProfile = async (userId, userEmail, updateData) => {
   const guard = await getGuardByUserId(userId, userEmail);
 
-  if (updateData.name && updateData.name.trim()) {
-    guard.name = updateData.name.trim();
+  if (updateData.name !== undefined) {
+    const trimmedName = String(updateData.name || '').trim();
+    if (!trimmedName) {
+      const err = new Error('Guard name is required');
+      err.statusCode = 400;
+      throw err;
+    }
+    guard.name = trimmedName;
     await User.findByIdAndUpdate(userId, { name: guard.name });
   }
 
+  await syncGuardEmail(guard, updateData.email, userId);
+
   if (updateData.phone !== undefined) {
-    guard.phone = updateData.phone.trim();
+    const hasPhone = Boolean(updateData.phone && String(updateData.phone).trim());
+    const phoneInfo = normalizeAndValidatePhone(updateData.phone, {
+      countryCode: updateData.countryCode || '+91',
+      required: hasPhone
+    });
+    if (phoneInfo.localNumber) {
+      await ensureUniqueGuardPhone(phoneInfo, guard._id, userId, guard.phone);
+    }
+    guard.phone = phoneInfo.formattedPhone;
     await User.findByIdAndUpdate(userId, { phone: guard.phone });
   }
 
   if (updateData.address !== undefined) {
-    guard.address = updateData.address.trim();
+    guard.address = String(updateData.address || '').trim();
   }
 
-  if (updateData.idProofType) {
-    const idt = updateData.idProofType.toLowerCase().replace(/[\s-]/g, '_');
-    if (['aadhaar', 'passport', 'voter_id', 'driving_license', 'pan_card', 'other'].includes(idt)) {
-      guard.idProofType = idt;
-    }
+  if (updateData.shift || updateData.shiftDisplay) {
+    const { shift: normShift, shiftDisplay: normShiftDisplay } = normalizeShift(
+      updateData.shift || updateData.shiftDisplay
+    );
+    guard.shift = normShift;
+    guard.shiftDisplay = normShiftDisplay;
   }
 
-  if (updateData.idProofNumber !== undefined) {
-    guard.idProofNumber = updateData.idProofNumber.trim();
+  if (updateData.assignedGate !== undefined || updateData.gate !== undefined) {
+    const targetGateInput = updateData.assignedGate !== undefined ? updateData.assignedGate : updateData.gate;
+    await applyGateAssignment(guard, targetGateInput);
+  }
+
+  if (updateData.idProofType !== undefined || updateData.idProofNumber !== undefined) {
+    const nextType = updateData.idProofType || guard.idProofType;
+    const nextNumber = updateData.idProofNumber !== undefined ? updateData.idProofNumber : guard.idProofNumber;
+    const hasNumber = Boolean(nextNumber && String(nextNumber).trim());
+    const validated = normalizeAndValidateIdProof(nextType, nextNumber, { required: hasNumber });
+    guard.idProofType = validated.idProofType;
+    guard.idProofNumber = validated.idProofNumber;
   }
 
   await guard.save();
@@ -527,7 +717,7 @@ const assignGateToGuard = async (guardId, gateIdentifier) => {
   const guard = await getGuardById(guardId);
 
   // If gateIdentifier is null or 'unassign', unassign the guard
-  if (!gateIdentifier || gateIdentifier === 'unassign' || gateIdentifier === 'null') {
+  if (!gateIdentifier || gateIdentifier === 'unassign' || gateIdentifier === 'null' || gateIdentifier === 'Unassigned Gate' || gateIdentifier === 'Unassigned') {
     if (guard.assignedGate) {
       await Gate.findByIdAndUpdate(guard.assignedGate._id || guard.assignedGate, {
         assignedGuard: null
@@ -551,6 +741,12 @@ const assignGateToGuard = async (guardId, gateIdentifier) => {
         { name: { $regex: String(gateIdentifier).trim(), $options: 'i' } }
       ]
     });
+  }
+  if (!targetGate) {
+    const letterMatch = String(gateIdentifier).match(/[A-D]/i);
+    if (letterMatch) {
+      targetGate = await Gate.findOne({ gateLetter: letterMatch[0].toUpperCase() });
+    }
   }
 
   if (!targetGate) {

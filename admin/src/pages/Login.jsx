@@ -15,16 +15,16 @@ const Login = () => {
   const [errorMessage, setErrorMessage] = useState('');
 
   const roles = [
-    { id: 'Admin', label: 'Admin', defaultEmail: 'admin@portpass.port' },
-    { id: 'Client', label: 'Client', defaultEmail: 'smit@gmail.com' },
-    { id: 'Guard', label: 'Guard', defaultEmail: 'guard.arjun@portpass.port' }
+    { id: 'Admin', label: 'Admin', defaultEmail: 'admin@portpass.port', defaultPassword: 'Admin123!' },
+    { id: 'Client', label: 'Client', defaultEmail: 'smit@gmail.com', defaultPassword: 'password123' },
+    { id: 'Guard', label: 'Guard', defaultEmail: 'guard.arjun@portpass.port', defaultPassword: 'Guard123!' }
   ];
 
   const handleRoleSelect = (role) => {
     setActiveRole(role.id);
     setErrorMessage('');
     if (role.defaultEmail) {
-      setFormData({ username: role.defaultEmail, password: 'password123' });
+      setFormData({ username: role.defaultEmail, password: role.defaultPassword || 'password123' });
     }
   };
 
@@ -81,18 +81,82 @@ const Login = () => {
           <h2>Login</h2>
           <p className="subtitle">Enter credentials to access portal</p>
           
-          {import.meta.env.DEV && (
-            <div className="role-toggle">
-              {roles.map((role) => (
-                <button 
-                  key={role.id}
-                  type="button"
-                  className={`role-btn ${activeRole === role.id ? 'active' : ''}`}
-                  onClick={() => handleRoleSelect(role)}
-                >
-                  {role.label}
-                </button>
-              ))}
+          <div className="role-toggle">
+            {roles.map((role) => (
+              <button 
+                key={role.id}
+                type="button"
+                className={`role-btn ${activeRole === role.id ? 'active' : ''}`}
+                onClick={() => handleRoleSelect(role)}
+              >
+                {role.label}
+              </button>
+            ))}
+          </div>
+
+          {activeRole === 'Guard' && (
+            <div style={{
+              background: '#eff6ff',
+              border: '1px solid #bfdbfe',
+              color: '#1e40af',
+              borderRadius: '8px',
+              padding: '0.75rem 1rem',
+              marginBottom: '1rem',
+              fontSize: '0.85rem'
+            }}>
+              <strong>Security Guard Portal:</strong> Guards should log in at{' '}
+              <a href="http://localhost:5173/login" style={{ color: '#0284c7', fontWeight: 600, textDecoration: 'underline' }}>
+                http://localhost:5173
+              </a>.
+            </div>
+          )}
+
+          {activeRole === 'Client' && (
+            <div style={{
+              background: '#f0fdf4',
+              border: '1px solid #bbf7d0',
+              color: '#166534',
+              borderRadius: '8px',
+              padding: '0.75rem 1rem',
+              marginBottom: '1rem',
+              fontSize: '0.85rem'
+            }}>
+              <strong>Visitor Portal:</strong> Visitors and contractors log in at{' '}
+              <a href="http://localhost:3000/login" style={{ color: '#16a34a', fontWeight: 600, textDecoration: 'underline' }}>
+                http://localhost:3000
+              </a>.
+            </div>
+          )}
+
+          {activeRole === 'Admin' && (
+            <div style={{
+              background: '#f8fafc',
+              border: '1px solid #e2e8f0',
+              color: '#475569',
+              borderRadius: '8px',
+              padding: '0.5rem 0.75rem',
+              marginBottom: '1rem',
+              fontSize: '0.82rem',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center'
+            }}>
+              <span>Default Admin: <strong>admin@portpass.port</strong></span>
+              <button
+                type="button"
+                onClick={() => setFormData({ username: 'admin@portpass.port', password: 'Admin123!' })}
+                style={{
+                  background: '#0B3C5D',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '4px',
+                  padding: '2px 8px',
+                  fontSize: '0.75rem',
+                  cursor: 'pointer'
+                }}
+              >
+                Auto-fill
+              </button>
             </div>
           )}
 

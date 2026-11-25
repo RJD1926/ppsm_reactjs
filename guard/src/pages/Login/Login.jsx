@@ -153,12 +153,12 @@ const Login = () => {
             <div className="field-block">
               <label>Username / Email</label>
               <input
-                type="email"
+                type="text"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="Username"
-                autoComplete="email"
+                placeholder="Username or Email (e.g. guard, guard.arjun@portpass.port)"
+                autoComplete="username"
               />
             </div>
 
@@ -193,52 +193,62 @@ const Login = () => {
             </button>
           </form>
 
-          {/* Quick Demo Guard Helper (Development only) */}
-          {import.meta.env.DEV && (
-            <div className="authorized-guard-chips">
-              <span className="chips-label">
-                <FiShield /> Quick Access Credentials:
-              </span>
-              <div className="chips-list">
-                <button
-                  type="button"
-                  className="guard-chip"
-                  onClick={() => handleFillDemo('guard.arjun@portpass.port', 'password123')}
-                  title="Login as Gate A Officer"
-                >
-                  Officer Arjun Rathod (Gate A)
-                </button>
-                <button
-                  type="button"
-                  className="guard-chip"
-                  onClick={() => handleFillDemo('davis.security@portpass.port', 'password123')}
-                  title="Login as Gate B Officer"
-                >
-                  Officer Davis (Gate B)
-                </button>
-                <button
-                  type="button"
-                  className="guard-chip"
-                  onClick={() => handleFillDemo('rajesh.patel@portpass.port', 'password123')}
-                  title="Login as Gate C Officer"
-                >
-                  Officer Rajesh Patel (Gate C)
-                </button>
-                <button
-                  type="button"
-                  className="guard-chip"
-                  onClick={() => handleFillDemo('vikram.singh@portpass.port', 'password123')}
-                  title="Login as Gate D Officer"
-                >
-                  Officer Vikram Singh (Gate D)
-                </button>
-              </div>
+          {/* Quick Demo Guard Helper across All 4 Port Gates */}
+          <div className="authorized-guard-chips">
+            <span className="chips-label">
+              <FiShield /> Quick Access — All Gate Guards:
+            </span>
+            <div className="chips-list">
+              <button
+                type="button"
+                className="guard-chip"
+                onClick={() => handleFillDemo('guard.arjun@portpass.port', 'Guard123!')}
+                title="Login as Gate A Officer Arjun"
+              >
+                Gate A • Officer Arjun
+              </button>
+              <button
+                type="button"
+                className="guard-chip"
+                onClick={() => handleFillDemo('davis.security@portpass.port', 'Guard123!')}
+                title="Login as Gate B Officer Davis"
+              >
+                Gate B • Officer Davis
+              </button>
+              <button
+                type="button"
+                className="guard-chip"
+                onClick={() => handleFillDemo('rajesh.patel@portpass.port', 'Guard123!')}
+                title="Login as Gate C Officer Rajesh Patel"
+              >
+                Gate C • Officer Rajesh
+              </button>
+              <button
+                type="button"
+                className="guard-chip"
+                onClick={() => handleFillDemo('vikram.singh@portpass.port', 'Guard123!')}
+                title="Login as Gate D Officer Vikram Singh"
+              >
+                Gate D • Officer Vikram
+              </button>
+              <button
+                type="button"
+                className="guard-chip"
+                onClick={() => handleFillDemo('guard@portpass.port', 'Guard123!')}
+                title="Login as Security Guard Alias"
+              >
+                Alias • guard@portpass.port
+              </button>
             </div>
-          )}
+          </div>
 
-          <div className="card-bottom-link">
+          <div className="card-bottom-link" style={{ display: 'flex', justifyContent: 'center', gap: '16px', flexWrap: 'wrap' }}>
+            <Link to="/guard-register" className="register-redirect">
+              Register New Guard
+            </Link>
+            <span style={{ color: '#cbd5e1' }}>|</span>
             <Link to="/register" className="register-redirect">
-              Register as Visitor Or Security Guard
+              Register as Visitor
             </Link>
           </div>
         </div>

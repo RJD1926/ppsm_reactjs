@@ -1,4 +1,5 @@
-@import '../../styles/base/variables';
+@use 'sass:color';
+@use '../../styles/base/variables' as *;
 
 .ppms-btn {
   position: relative;
@@ -54,7 +55,7 @@
     box-shadow: 0 4px 14px rgba(11, 60, 93, 0.25);
 
     &:hover {
-      background: lighten(#0B3C5D, 8%);
+      background: color.adjust(#0B3C5D, $lightness: 8%);
       transform: translateY(-1px);
       box-shadow: 0 6px 18px rgba(11, 60, 93, 0.35);
     }
@@ -69,7 +70,7 @@
     box-shadow: 0 4px 14px rgba(50, 140, 193, 0.3);
 
     &:hover {
-      background: darken(#328CC1, 8%);
+      background: color.adjust(#328CC1, $lightness: -8%);
       transform: translateY(-1px);
     }
   }
@@ -81,7 +82,7 @@
     box-shadow: 0 4px 14px rgba(91, 192, 190, 0.35);
 
     &:hover {
-      background: lighten(#5BC0BE, 6%);
+      background: color.adjust(#5BC0BE, $lightness: 6%);
       transform: translateY(-1px);
     }
   }
@@ -115,7 +116,7 @@
     box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
 
     &:hover {
-      background: darken(#10B981, 6%);
+      background: color.adjust(#10B981, $lightness: -6%);
     }
   }
 
@@ -125,7 +126,7 @@
     box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
 
     &:hover {
-      background: darken(#EF4444, 6%);
+      background: color.adjust(#EF4444, $lightness: -6%);
     }
   }
 

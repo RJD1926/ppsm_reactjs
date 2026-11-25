@@ -10,9 +10,9 @@ router.use(protect);
 router.route('/my')
   .get(passController.getMyPasses);
 
-// Admin approval and rejection endpoints
-router.post('/:id/approve', authorize('admin'), passController.approvePass);
-router.post('/:id/reject', authorize('admin'), passController.rejectPass);
+// Admin and Guard approval and rejection endpoints
+router.post('/:id/approve', authorize('admin', 'guard'), passController.approvePass);
+router.post('/:id/reject', authorize('admin', 'guard'), passController.rejectPass);
 
 // Cancellation route
 router.patch('/:id/cancel', passController.cancelPass);

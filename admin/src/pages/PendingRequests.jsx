@@ -43,6 +43,7 @@ const PendingRequests = () => {
           return {
             id: p.passNumber || p._id,
             _id: p._id,
+            visitorId: visitorObj.clientId || p.clientId || '—',
             name: visitorName,
             email,
             purpose: p.purpose || 'Port Operations & Berth Access',
@@ -222,7 +223,12 @@ const PendingRequests = () => {
                             {getInitials(row.name)}
                           </div>
                           <div style={{ display: 'flex', flexDirection: 'column' }}>
-                            <span style={{ fontWeight: '600', color: '#1e293b' }}>{row.name}</span>
+                            <span style={{ fontWeight: '600', color: '#1e293b' }}>
+                              {row.name}{' '}
+                              {row.visitorId && row.visitorId !== '—' && (
+                                <span style={{ fontSize: '0.75rem', color: '#0284c7', fontWeight: 700 }}>({row.visitorId})</span>
+                              )}
+                            </span>
                             <span style={{ fontSize: '0.8rem', color: '#64748b' }}>{row.email}</span>
                           </div>
                         </div>

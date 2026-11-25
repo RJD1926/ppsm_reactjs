@@ -7,6 +7,12 @@ import Button from '../components/Button/Button';
 import Toast from '../components/Toast/Toast';
 import Modal from '../components/Modal/Modal';
 import { guardApi, gateApi } from '../config/api';
+import {
+  ISD_CODES,
+  formatPhoneInput,
+  validatePhoneNumber,
+  splitPhoneWithIsd
+} from '../utils/idProof';
 
 const Guards = () => {
   const [toast, setToast] = useState({ message: '', type: '' });
@@ -20,6 +26,7 @@ const Guards = () => {
   const [formData, setFormData] = useState({ 
     name: '', 
     email: '',
+    countryCode: '+91',
     phone: '',
     password: '',
     badgeNumber: '',
@@ -54,7 +61,7 @@ const Guards = () => {
       if (params.search || searchQuery) query.search = params.search !== undefined ? params.search : searchQuery;
       if ((params.status || statusFilter) && (params.status || statusFilter) !== 'All') {
         const s = (params.status || statusFilter).toLowerCase();
-        query.status = s === 'on duty' ? 'on_duty' : s === 'off duty' ? 'off_duty' : s;
+        query.status = s === 'on duty' ? 'on_duty' : s === 'off duty' ? 'off_duty' : s === 'inactive' ? 'inactive' : s === 'standby' ? 'standby' : s;
       }
 
       const res = await guardApi.getGuards(query);
@@ -74,7 +81,7 @@ const Guards = () => {
             name: g.name || (g.userId && g.userId.name) || 'Guard Officer',
             email: g.email || (g.userId && g.userId.email) || '',
             phone: g.phone || (g.userId && g.userId.phone) || '+91 98240 00000',
-            shift: g.shift || 'Day Shift (06:00 - 18:00)',
+            shift: g.shiftDisplay || g.shift || 'Day Shift (06:00 - 18:00)',
             zone: gateName,
             gateId: g.assignedGate?._id || g.assignedGate || null,
             status: displayStatus,
@@ -101,22 +108,25 @@ const Guards = () => {
   const handleOpenModal = (guard = null) => {
     if (guard) {
       setEditingGuard(guard);
+      const parsedPhone = splitPhoneWithIsd(guard.phone);
       setFormData({
         name: guard.name,
         email: guard.email,
-        phone: guard.phone,
+        countryCode: parsedPhone.countryCode,
+        phone: parsedPhone.localNumber,
         password: '',
         badgeNumber: guard.badgeNumber || guard.id,
         shift: guard.shift,
-        gate: guard.gateId || guard.zone,
+        gate: guard.gateId || (guard.zone && !guard.zone.includes('Unassigned') ? guard.zone : ''),
         status: guard.status
       });
     } else {
       setEditingGuard(null);
-      const defaultGate = gates[0] ? gates[0].gateName || gates[0].name : '';
+      const defaultGate = gates[0] ? (gates[0]._id || gates[0].gateCode || gates[0].name) : '';
       setFormData({
         name: '',
         email: '',
+        countryCode: '+91',
         phone: '',
         password: '',
         badgeNumber: `PP-SEC-${Math.floor(100 + Math.random() * 900)}`,
@@ -129,31 +139,35 @@ const Guards = () => {
   };
 
   const handleSave = async () => {
-    if (!formData.name || !formData.phone) {
-      showToast('Name and Phone Number are required', 'error');
+    if (!formData.name) {
+      showToast('Guard name is required', 'error');
+      return;
+    }
+
+    const phoneError = validatePhoneNumber(formData.phone, true);
+    if (phoneError) {
+      showToast(phoneError, 'error');
       return;
     }
 
     setSaving(true);
     try {
+      const backendStatus =
+        formData.status === 'On Duty' ? 'on_duty' :
+        formData.status === 'Standby' ? 'standby' :
+        formData.status === 'Inactive' ? 'inactive' : 'off_duty';
+
       if (editingGuard) {
-        // Update guard details
+        // Update guard details and assigned gate in single atomic call
         const updatePayload = {
           name: formData.name,
-          phone: formData.phone,
-          shift: formData.shift
+          countryCode: formData.countryCode,
+          phone: formatPhoneInput(formData.phone),
+          shift: formData.shift,
+          status: backendStatus,
+          assignedGate: formData.gate || 'unassign'
         };
         await guardApi.updateGuard(editingGuard._id || editingGuard.id, updatePayload);
-
-        // Update status if changed
-        const backendStatus = formData.status === 'On Duty' ? 'on_duty' : formData.status === 'Standby' ? 'standby' : 'off_duty';
-        await guardApi.updateStatus(editingGuard._id || editingGuard.id, backendStatus);
-
-        // Assign gate if specified
-        if (formData.gate) {
-          await guardApi.assignGate(editingGuard._id || editingGuard.id, formData.gate);
-        }
-
         showToast('Guard officer details and gate post updated successfully');
       } else {
         // Create new guard (with linked User account)
@@ -161,11 +175,13 @@ const Guards = () => {
         const createPayload = {
           name: formData.name,
           email,
-          phone: formData.phone,
+          countryCode: formData.countryCode,
+          phone: formatPhoneInput(formData.phone),
           password: formData.password || 'password123',
           badgeNumber: formData.badgeNumber || `PP-SEC-${Math.floor(100 + Math.random() * 900)}`,
           shift: formData.shift,
           assignedGate: formData.gate || undefined,
+          status: backendStatus,
           clearanceLevel: 'Level 4 - High Security Maritime Access'
         };
         await guardApi.createGuard(createPayload);
@@ -245,12 +261,12 @@ const Guards = () => {
           gap: '0.5rem',
           padding: '0.25rem 0.75rem', 
           borderRadius: '9999px',
-          background: row.status === 'On Duty' ? '#dcfce7' : '#fef3c7',
-          color: row.status === 'On Duty' ? '#16a34a' : '#d97706',
+          background: row.status === 'On Duty' ? '#dcfce7' : row.status === 'Inactive' ? '#fee2e2' : '#fef3c7',
+          color: row.status === 'On Duty' ? '#16a34a' : row.status === 'Inactive' ? '#dc2626' : '#d97706',
           fontWeight: '600',
           fontSize: '0.85rem'
         }}>
-          <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: row.status === 'On Duty' ? '#16a34a' : '#d97706' }}></span>
+          <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: row.status === 'On Duty' ? '#16a34a' : row.status === 'Inactive' ? '#dc2626' : '#d97706' }}></span>
           {row.status}
         </span>
       )
@@ -377,6 +393,7 @@ const Guards = () => {
             <option value="On Duty">On Duty</option>
             <option value="Standby">Standby</option>
             <option value="Off Duty">Off Duty</option>
+            <option value="Inactive">Inactive</option>
           </select>
         </div>
       </Card>
@@ -416,14 +433,32 @@ const Guards = () => {
           </div>
         )}
         <div className="form-group">
-          <label>Phone Number *</label>
-          <input 
-            type="text" 
-            value={formData.phone} 
-            onChange={(e) => setFormData({...formData, phone: e.target.value})} 
-            placeholder="e.g. +91 98765 11223" 
-            required
-          />
+          <label>Phone Number (ISD + 10 Digits) *</label>
+          <div style={{ display: 'flex', gap: '0.5rem' }}>
+            <select
+              value={formData.countryCode}
+              onChange={(e) => setFormData({ ...formData, countryCode: e.target.value })}
+              style={{ width: '150px' }}
+              aria-label="Country Calling Code"
+            >
+              {ISD_CODES.map((isd) => (
+                <option key={isd.code} value={isd.code}>{isd.label}</option>
+              ))}
+            </select>
+            <input
+              type="tel"
+              inputMode="numeric"
+              maxLength={10}
+              value={formData.phone}
+              onChange={(e) => setFormData({ ...formData, phone: formatPhoneInput(e.target.value) })}
+              placeholder="10-digit mobile number"
+              required
+              style={{ flex: 1 }}
+            />
+          </div>
+          <small style={{ color: '#64748b', fontSize: '0.78rem', display: 'block', marginTop: '0.25rem' }}>
+            10 digits only (duplicate phone numbers are blocked)
+          </small>
         </div>
         <div className="form-group">
           <label>Shift Schedule</label>
@@ -464,6 +499,7 @@ const Guards = () => {
             <option value="On Duty">On Duty</option>
             <option value="Standby">Standby</option>
             <option value="Off Duty">Off Duty</option>
+            <option value="Inactive">Inactive</option>
           </select>
         </div>
         <div className="modal-actions">

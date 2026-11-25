@@ -178,7 +178,11 @@ const createPass = async (passData, requestingUser) => {
   }
 
   // 3. Date Validation
-  const parsedVisitDate = visitDate ? new Date(visitDate) : new Date();
+  let visitDateInput = visitDate;
+  if (visitDate && visitTime && !String(visitDate).includes('T')) {
+    visitDateInput = `${String(visitDate).trim()}T${String(visitTime).trim()}`;
+  }
+  const parsedVisitDate = visitDateInput ? new Date(visitDateInput) : new Date();
   if (isNaN(parsedVisitDate.getTime())) {
     const err = new Error('Invalid visitDate format provided');
     err.statusCode = 400;
@@ -321,7 +325,7 @@ const getAllPasses = async (queryParams = {}, requestingUser = null) => {
   const [total, passes] = await Promise.all([
     Pass.countDocuments(filter),
     Pass.find(filter)
-      .populate('client', 'clientId name company email phone designation')
+      .populate('client', 'clientId name company email phone designation idProofType idProofNumber')
       .populate('user', 'name email role')
       .populate('gate', 'gateCode gateLetter name sector status')
       .populate('approvedBy', 'name email role')
@@ -401,6 +405,7 @@ const getMyPasses = async (queryParams = {}, requestingUser) => {
   const [total, passes] = await Promise.all([
     Pass.countDocuments(filter),
     Pass.find(filter)
+      .populate('client', 'clientId name company email phone designation idProofType idProofNumber')
       .populate('gate', 'gateCode gateLetter name sector status')
       .populate('approvedBy', 'name email')
       .sort(sort)

@@ -26,8 +26,21 @@ const GuardLayout = () => {
     }
   });
 
-  const { logout } = usePasses();
+  const {
+    logout,
+    guardProfile,
+    guardRoster,
+    switchGuardAccount,
+    currentUser,
+    loading
+  } = usePasses();
   const navigate = useNavigate();
+
+  const handleQuickSwitchGuard = async (e) => {
+    const targetEmail = e.target.value;
+    if (!targetEmail || targetEmail === (currentUser?.email || guardProfile?.email)) return;
+    await switchGuardAccount(targetEmail);
+  };
 
   const handleLogout = () => {
     logout();
@@ -128,16 +141,6 @@ const GuardLayout = () => {
             </NavLink>
 
             <NavLink
-              to="/reports"
-              className={({ isActive }) => `nav-link-item ${isActive ? 'active' : ''}`}
-              onClick={() => setIsSidebarOpen(false)}
-              title="Reports"
-            >
-              <FiFileText className="nav-icon" />
-              <span className="nav-text">Reports</span>
-            </NavLink>
-
-            <NavLink
               to="/help"
               className={({ isActive }) => `nav-link-item ${isActive ? 'active' : ''}`}
               onClick={() => setIsSidebarOpen(false)}
@@ -178,6 +181,82 @@ const GuardLayout = () => {
         </header>
 
         <main className="guard-content-body">
+          {/* Active Station & Multi-Gate Guard Switcher Bar */}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '12px',
+              background: '#ffffff',
+              border: '1px solid #e2e8f0',
+              borderRadius: '10px',
+              padding: '10px 16px',
+              marginBottom: '18px',
+              boxShadow: '0 1px 2px rgba(0, 0, 0, 0.04)'
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+              <span
+                style={{
+                  background: '#0284c7',
+                  color: '#ffffff',
+                  fontWeight: 700,
+                  fontSize: '0.76rem',
+                  padding: '4px 10px',
+                  borderRadius: '9999px'
+                }}
+              >
+                GATE {guardProfile?.gateLetter || 'A'}
+              </span>
+              <span style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.92rem' }}>
+                {guardProfile?.name || 'Security Guard'}
+              </span>
+              <span style={{ color: '#64748b', fontSize: '0.82rem' }}>
+                ({guardProfile?.badgeNumber || 'PP-SEC-101'}) • {guardProfile?.assignedGate || 'Gate A - North Terminal'}
+              </span>
+            </div>
+
+            {Array.isArray(guardRoster) && guardRoster.length > 0 && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <label
+                  htmlFor="guard-station-switcher"
+                  style={{ fontSize: '0.8rem', fontWeight: 600, color: '#475569' }}
+                >
+                  Switch Guard:
+                </label>
+                <select
+                  id="guard-station-switcher"
+                  value={currentUser?.email || guardProfile?.email || ''}
+                  onChange={handleQuickSwitchGuard}
+                  disabled={loading}
+                  style={{
+                    padding: '6px 10px',
+                    borderRadius: '6px',
+                    border: '1px solid #cbd5e1',
+                    background: '#f8fafc',
+                    fontSize: '0.84rem',
+                    color: '#0f172a',
+                    fontWeight: 500,
+                    cursor: 'pointer'
+                  }}
+                >
+                  {guardRoster.map((g) => {
+                    const gGate =
+                      g.assignedGateName ||
+                      (g.assignedGate && g.assignedGate.name) ||
+                      'Unassigned';
+                    return (
+                      <option key={g._id || g.email} value={g.email}>
+                        {g.name} — {gGate} ({g.badgeNumber})
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+            )}
+          </div>
           <Outlet />
         </main>
       </div>

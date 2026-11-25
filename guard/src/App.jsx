@@ -10,14 +10,13 @@ import GuardLayout from './layouts/GuardLayout/GuardLayout';
 // Guard Module Pages
 import GuardDashboard from './pages/Guard/Dashboard/GuardDashboard';
 import CheckPass from './pages/Guard/CheckPass/CheckPass';
-import CheckHistory from './pages/Guard/CheckHistory/CheckHistory';
 import GuardProfile from './pages/Guard/Profile/GuardProfile';
-import Reports from './pages/Guard/Reports/Reports';
 import Help from './pages/Guard/Help/Help';
 
 // Auth / Registration Pages
 import Login from './pages/Login/Login';
 import ClientRegister from './pages/ClientRegister/ClientRegister';
+import GuardRegister from './pages/GuardRegister/GuardRegister';
 
 function App() {
   return (
@@ -29,8 +28,9 @@ function App() {
           <Route path="/" element={<Login />} />
           <Route path="/login" element={<Login />} />
 
-          {/* Visitor Registration matching media_1788430064683.jpg */}
+          {/* Visitor & Guard Registration */}
           <Route path="/register" element={<ClientRegister />} />
+          <Route path="/guard-register" element={<GuardRegister />} />
 
           {/* Single Protected Layout for Guard Portal Pages */}
           <Route
@@ -42,18 +42,14 @@ function App() {
           >
             <Route path="/dashboard" element={<GuardDashboard />} />
             <Route path="/check-pass" element={<CheckPass />} />
-            <Route path="/check-history" element={<CheckHistory />} />
             <Route path="/profile" element={<GuardProfile />} />
-            <Route path="/reports" element={<Reports />} />
             <Route path="/help" element={<Help />} />
 
             {/* Support /guard paths as well */}
             <Route path="/guard" element={<Navigate to="/dashboard" replace />} />
             <Route path="/guard/dashboard" element={<GuardDashboard />} />
             <Route path="/guard/check-pass" element={<CheckPass />} />
-            <Route path="/guard/check-history" element={<CheckHistory />} />
             <Route path="/guard/profile" element={<GuardProfile />} />
-            <Route path="/guard/reports" element={<Reports />} />
             <Route path="/guard/help" element={<Help />} />
           </Route>
 

@@ -13,7 +13,7 @@ router.route('/me')
 
 // Guard collection routes
 router.route('/')
-  .get(authorize('admin'), guardController.getGuards)
+  .get(authorize('admin', 'guard'), guardController.getGuards)
   .post(authorize('admin'), guardController.createGuard);
 
 // Status and Gate assignment actions (Admin only)

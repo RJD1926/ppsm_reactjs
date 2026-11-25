@@ -18,12 +18,61 @@ import StatusBadge from '../../../components/StatusBadge/StatusBadge';
 import Modal from '../../../components/Modal/Modal';
 import Button from '../../../components/Button/Button';
 import { usePasses } from '../../../context/PassContext';
+import { formatIdProofLabel } from '../../../utils/idProof';
 import './GuardDashboard.scss';
+
+const normalizeGateCodeToken = (value) => {
+  const str = String(value || '').trim().toLowerCase();
+  if (!str) return '';
+  if (str === 'all') return 'all';
+  const match = str.match(/\bgate[-\s_]*([a-z0-9]+)\b/i);
+  return match ? `gate-${match[1].toLowerCase()}` : str;
+};
+
+const matchesSelectedGate = (passGateValue, selectedGate) => {
+  const safeGate = String(selectedGate || 'ALL').trim();
+  if (!safeGate || safeGate.toUpperCase() === 'ALL') return true;
+  const passLower = String(passGateValue || '').trim().toLowerCase();
+  const gateLower = safeGate.toLowerCase();
+  if (!passLower) return false;
+  if (passLower.includes(gateLower) || gateLower.includes(passLower)) return true;
+  const selectedToken = normalizeGateCodeToken(safeGate);
+  const passToken = normalizeGateCodeToken(passGateValue);
+  return Boolean(selectedToken && passToken && selectedToken === passToken);
+};
+
+const matchesPassSearchAndStatus = (pass, searchTerm, statusFilter) => {
+  const sTerm = String(searchTerm || '').trim().toLowerCase();
+  const matchesSearch =
+    !sTerm ||
+    [
+      pass.visitorName,
+      pass.visitorId,
+      pass.passNo,
+      pass.passNumber,
+      pass.vehicleNo,
+      pass.company,
+      pass.purpose,
+      pass.destination,
+      pass.gate,
+      pass.email,
+      pass.phone,
+      pass.idProofNumber
+    ].some((field) => String(field || '').toLowerCase().includes(sTerm));
+
+  const matchesStatus =
+    !statusFilter ||
+    statusFilter === 'All' ||
+    String(pass.status || '').toLowerCase() === String(statusFilter).toLowerCase();
+
+  return matchesSearch && matchesStatus;
+};
 
 const GuardDashboard = () => {
   const {
     passes,
     gates,
+    guardProfile,
     selectedGate,
     setSelectedGate,
     acceptPass,
@@ -36,67 +85,72 @@ const GuardDashboard = () => {
 
   const [searchInput, setSearchInput] = useState('');
   const [selectedStatus, setSelectedStatus] = useState('All');
-  const [activeFilter, setActiveFilter] = useState({ search: '', status: 'All' });
+  const [filterLoading, setFilterLoading] = useState(false);
   const [selectedPass, setSelectedPass] = useState(null);
   const [rejectReason, setRejectReason] = useState('');
   const [isRejecting, setIsRejecting] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
 
   useEffect(() => {
-    fetchPasses();
+    fetchPasses({ limit: 100 });
     fetchGates();
   }, [fetchPasses, fetchGates]);
 
-  const handleApplyFilter = () => {
-    setActiveFilter({
-      search: searchInput.trim(),
-      status: selectedStatus
-    });
+  const handleApplyFilter = async (e) => {
+    if (e && typeof e.preventDefault === 'function') {
+      e.preventDefault();
+    }
+    setSearchInput((prev) => prev.trim());
+    setFilterLoading(true);
+    try {
+      await Promise.all([fetchPasses({ limit: 100 }), fetchGates()]);
+    } finally {
+      setFilterLoading(false);
+    }
   };
 
-  const handleClearFilter = () => {
+  const handleClearFilter = async () => {
     setSearchInput('');
     setSelectedStatus('All');
-    setActiveFilter({ search: '', status: 'All' });
     setSelectedGate('ALL');
+    setFilterLoading(true);
+    try {
+      await Promise.all([fetchPasses({ limit: 100 }), fetchGates()]);
+    } finally {
+      setFilterLoading(false);
+    }
   };
 
-  const filteredPasses = (passes || []).filter((p) => {
-    const sTerm = (activeFilter.search || '').toLowerCase();
-    const visitorName = (p.visitorName || '').toLowerCase();
-    const passNo = (p.passNo || p.passNumber || '').toLowerCase();
-    const vehicleNo = (p.vehicleNo || '').toLowerCase();
-    const company = (p.company || '').toLowerCase();
-    const purpose = (p.purpose || '').toLowerCase();
+  const acrossAllGatesMatches = (passes || []).filter((p) =>
+    matchesPassSearchAndStatus(p, searchInput, selectedStatus)
+  );
 
-    const matchesSearch =
-      !sTerm ||
-      visitorName.includes(sTerm) ||
-      passNo.includes(sTerm) ||
-      vehicleNo.includes(sTerm) ||
-      company.includes(sTerm) ||
-      purpose.includes(sTerm);
-
-    const matchesStatus =
-      activeFilter.status === 'All' ||
-      (p.status && p.status.toLowerCase() === activeFilter.status.toLowerCase());
-
-    const safeGate = String(selectedGate || 'ALL');
-    const passGate = String(p.gate || '');
-    const matchesGate =
-      safeGate === 'ALL' ||
-      passGate.toLowerCase().includes(safeGate.toLowerCase()) ||
-      (safeGate.includes('Gate A') && (!p.gate || passGate.includes('Gate A')));
-
-    return matchesSearch && matchesStatus && matchesGate;
-  });
+  const filteredPasses = acrossAllGatesMatches.filter((p) =>
+    matchesSelectedGate(p.gate, selectedGate)
+  );
 
   // Guard Gate Actions
   const handleAcceptPass = async (passNo) => {
     setActionLoading(true);
-    await acceptPass(passNo);
-    const updated = passes.find((p) => (p.passNo || p.passNumber) === passNo);
-    setSelectedPass(updated ? { ...updated, status: 'Approved' } : null);
+    const res = await acceptPass(passNo);
+    if (res && res.success !== false) {
+      setSelectedPass((prev) => (prev ? { ...prev, status: 'Approved' } : null));
+    }
+    setActionLoading(false);
+  };
+
+  const handleApproveAndCheckIn = async (passNo) => {
+    setActionLoading(true);
+    const res = await acceptPass(passNo);
+    if (res && res.success !== false) {
+      const checkInRes = await checkInPass(passNo);
+      if (checkInRes.success) {
+        const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        setSelectedPass((prev) => (prev ? { ...prev, status: 'Active', checkIn: timeStr } : null));
+      } else {
+        setSelectedPass((prev) => (prev ? { ...prev, status: 'Approved' } : null));
+      }
+    }
     setActionLoading(false);
   };
 
@@ -143,36 +197,46 @@ const GuardDashboard = () => {
           <p>Track recent pass requests and their current status</p>
         </div>
 
-        <div className="search-filter-controls">
+        <form className="search-filter-controls" onSubmit={handleApplyFilter}>
           <input
             type="text"
-            placeholder="Search..."
+            aria-label="Search passes"
+            placeholder="Search pass, name, ID, vehicle..."
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && handleApplyFilter()}
           />
 
           <select
+            aria-label="Filter passes by status"
             value={selectedStatus}
             onChange={(e) => setSelectedStatus(e.target.value)}
           >
-            <option value="All">All</option>
+            <option value="All">All Statuses</option>
             <option value="Approved">Approved</option>
             <option value="Pending">Pending</option>
             <option value="Active">Active</option>
             <option value="Used">Used</option>
             <option value="Rejected">Rejected</option>
+            <option value="Expired">Expired</option>
+            <option value="Cancelled">Cancelled</option>
           </select>
 
-          <button type="button" className="btn-apply-filter" onClick={handleApplyFilter}>
-            Apply
+          <button
+            type="submit"
+            className="btn-apply-filter"
+            disabled={filterLoading}
+          >
+            {filterLoading ? 'Syncing...' : 'Apply'}
           </button>
-          {(activeFilter.search || activeFilter.status !== 'All' || selectedGate !== 'ALL') && (
-            <button type="button" className="btn-clear-filter" onClick={handleClearFilter}>
-              Clear
-            </button>
-          )}
-        </div>
+          <button
+            type="button"
+            className="btn-clear-filter"
+            onClick={handleClearFilter}
+            disabled={filterLoading}
+          >
+            Clear
+          </button>
+        </form>
       </div>
 
       {/* Port Gate System Bar showing all gates (A, B, C, D) and guards */}
@@ -207,21 +271,28 @@ const GuardDashboard = () => {
             <span className="gate-traffic">Total Passes: {(passes || []).length}</span>
           </div>
 
-          {(gates || []).map((g) => (
-            <div
-              key={g.id || g.gateCode}
-              className={`gate-chip-card ${selectedGate === g.name ? 'active' : ''}`}
-              onClick={() => setSelectedGate(g.name)}
-            >
-              <div className="chip-top">
-                <span className="gate-letter">Gate {g.gateLetter}</span>
-                <span className="gate-status-pill online">Open</span>
+          {(gates || []).map((g) => {
+            const isStationedHere =
+              (guardProfile?.gateCode && g.gateCode === guardProfile.gateCode) ||
+              (guardProfile?.assignedGate && g.name === guardProfile.assignedGate);
+            return (
+              <div
+                key={g.id || g.gateCode}
+                className={`gate-chip-card ${selectedGate === g.name ? 'active' : ''}`}
+                onClick={() => setSelectedGate(g.name)}
+              >
+                <div className="chip-top">
+                  <span className="gate-letter">Gate {g.gateLetter}</span>
+                  <span className="gate-status-pill online">
+                    {isStationedHere ? 'My Post' : 'Open'}
+                  </span>
+                </div>
+                <strong className="gate-label">{g.name}</strong>
+                <span className="guard-duty">Guard: {g.guardName}</span>
+                <span className="gate-traffic">{g.trafficCount} Gate Logs</span>
               </div>
-              <strong className="gate-label">{g.name}</strong>
-              <span className="guard-duty">Guard: {g.guardName}</span>
-              <span className="gate-traffic">{g.trafficCount} Gate Logs</span>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 
@@ -266,7 +337,12 @@ const GuardDashboard = () => {
                         </td>
                         <td>
                           <div className="visitor-meta-cell">
-                            <span className="visitor-name">{p.visitorName}</span>
+                            <span className="visitor-name">
+                              {p.visitorName}{' '}
+                              {p.visitorId && p.visitorId !== '—' && (
+                                <small style={{ color: '#0284c7', fontWeight: 600 }}>({p.visitorId})</small>
+                              )}
+                            </span>
                             {p.company && <span className="visitor-comp">{p.company}</span>}
                           </div>
                         </td>
@@ -363,7 +439,33 @@ const GuardDashboard = () => {
                 ) : (
                   <tr>
                     <td colSpan={12} className="no-passes-cell">
-                      No passes found for selected criteria.
+                      <div className="empty-passes-state">
+                        <span>
+                          {selectedGate !== 'ALL' && acrossAllGatesMatches.length > 0
+                            ? `No ${selectedStatus !== 'All' ? `${selectedStatus} ` : ''}passes found under ${selectedGate}. ${acrossAllGatesMatches.length} matching pass(es) exist on other port gates.`
+                            : 'No passes found for selected criteria.'}
+                        </span>
+                        <div className="empty-state-actions">
+                          {selectedGate !== 'ALL' && acrossAllGatesMatches.length > 0 && (
+                            <button
+                              type="button"
+                              className="btn-show-all-gates"
+                              onClick={() => setSelectedGate('ALL')}
+                            >
+                              Show {acrossAllGatesMatches.length} Across All Gates
+                            </button>
+                          )}
+                          {(searchInput.trim() || selectedStatus !== 'All' || selectedGate !== 'ALL') && (
+                            <button
+                              type="button"
+                              className="btn-reset-filters"
+                              onClick={handleClearFilter}
+                            >
+                              Reset All Filters
+                            </button>
+                          )}
+                        </div>
+                      </div>
                     </td>
                   </tr>
                 )}
@@ -385,16 +487,25 @@ const GuardDashboard = () => {
           subtitle={`Visitor: ${selectedPass.visitorName} • Assigned Gate: ${selectedPass.gate || 'Gate A'}`}
           footer={
             <div className="modal-footer-actions">
-              {/* If status is Pending: Guard can ACCEPT or REJECT */}
+              {/* If status is Pending: Guard can APPROVE & CHECK-IN, APPROVE ONLY, or REJECT */}
               {selectedPass.status === 'Pending' && !isRejecting && (
                 <>
+                  <button
+                    type="button"
+                    className="action-btn btn-checkin"
+                    onClick={() => handleApproveAndCheckIn(selectedPass.passNo || selectedPass.passNumber)}
+                    disabled={actionLoading}
+                    style={{ background: '#16a34a', color: 'white' }}
+                  >
+                    <FiCheck className="btn-icon" /> Approve & Mark Check-In
+                  </button>
                   <button
                     type="button"
                     className="action-btn btn-accept"
                     onClick={() => handleAcceptPass(selectedPass.passNo || selectedPass.passNumber)}
                     disabled={actionLoading}
                   >
-                    <FiCheckCircle className="btn-icon" /> Guard Accept & Approve Pass
+                    <FiCheckCircle className="btn-icon" /> Approve Only
                   </button>
                   <button
                     type="button"
@@ -449,6 +560,9 @@ const GuardDashboard = () => {
               <strong>Pass Number:</strong> <span className="code-val">{selectedPass.passNo || selectedPass.passNumber}</span>
             </div>
             <div className="detail-item">
+              <strong>Visitor ID:</strong> <span className="code-val">{selectedPass.visitorId || '—'}</span>
+            </div>
+            <div className="detail-item">
               <strong>Visitor Full Name:</strong> <span>{selectedPass.visitorName}</span>
             </div>
             <div className="detail-item">
@@ -463,10 +577,10 @@ const GuardDashboard = () => {
               <strong>Phone Number:</strong> <span>{selectedPass.phone || 'N/A'}</span>
             </div>
             <div className="detail-item">
-              <strong>Government ID Type:</strong> <span>{selectedPass.idProofType || 'Aadhaar Card'}</span>
+              <strong>Government ID Type:</strong> <span>{formatIdProofLabel(selectedPass.idProofType)}</span>
             </div>
             <div className="detail-item">
-              <strong>ID Number:</strong> <span>{selectedPass.idProofNumber || '••••••••••••'}</span>
+              <strong>ID Number:</strong> <span>{selectedPass.idProofNumber || 'Not Provided'}</span>
             </div>
             <div className="detail-item">
               <strong>Destination Berth:</strong> <span>{selectedPass.destination}</span>

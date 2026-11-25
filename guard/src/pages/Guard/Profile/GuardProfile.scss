@@ -1,4 +1,4 @@
-@import '../../../styles/base/variables';
+@use '../../../styles/base/variables' as *;
 
 .ppms-guard-profile-page {
   display: flex;
@@ -9,6 +9,19 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+
+    .title-block {
+      min-width: 0;
+    }
+
+    .profile-sub {
+      font-size: 0.9rem;
+      color: #475569;
+      display: block;
+      margin-top: 2px;
+    }
 
     h2 {
       font-size: 1.8rem;
@@ -66,10 +79,20 @@
         box-shadow: 0 10px 25px rgba(16, 185, 129, 0.3);
       }
 
+      .guard-name-display {
+        font-size: 1.15rem;
+        font-weight: 700;
+        color: #0b1a2e;
+        text-align: center;
+        word-break: break-word;
+      }
+
       .email-display {
         font-size: 0.95rem;
         color: #64748b;
         margin-bottom: 24px;
+        text-align: center;
+        word-break: break-word;
       }
 
       .guard-meta {
@@ -159,11 +182,28 @@
           display: flex;
           flex-direction: column;
           gap: 6px;
+          min-width: 0;
 
           label {
             font-size: 0.82rem;
             font-weight: 600;
             color: #1e293b;
+          }
+
+          .phone-isd-row {
+            display: flex;
+            gap: 8px;
+            align-items: stretch;
+
+            .isd-select {
+              flex: 0 0 150px;
+              width: 150px;
+            }
+
+            .phone-input {
+              flex: 1;
+              min-width: 0;
+            }
           }
 
           input, select {
@@ -381,6 +421,24 @@
           border-color: #10b981;
           background: #f0fdf4;
         }
+
+        .btn-switch-gate {
+          margin-top: 12px;
+          width: 100%;
+          padding: 9px 12px;
+          border-radius: 8px;
+          border: 1px solid #0284c7;
+          background: #f0f9ff;
+          color: #0284c7;
+          font-weight: 700;
+          font-size: 0.84rem;
+          cursor: pointer;
+          transition: all 0.15s ease;
+
+          &:hover {
+            background: #e0f2fe;
+          }
+        }
       }
     }
   }
@@ -394,11 +452,48 @@
 
 @media (max-width: $breakpoint-sm) {
   .ppms-guard-profile-page {
-    .settings-card .settings-form .form-row-2 {
-      grid-template-columns: 1fr;
+    .profile-top-header {
+      flex-direction: column;
+      align-items: flex-start;
+
+      h2 {
+        font-size: 1.45rem;
+      }
     }
-    .gates-system-directory-section .gates-grid {
-      grid-template-columns: 1fr;
+
+    .profile-layout-grid {
+      .avatar-card,
+      .settings-card {
+        padding: 20px 16px;
+      }
+    }
+
+    .settings-card .settings-form {
+      .form-row-2 {
+        grid-template-columns: 1fr;
+      }
+
+      .input-group .phone-isd-row {
+        flex-direction: column;
+
+        .isd-select {
+          flex: 1 1 auto;
+          width: 100%;
+        }
+      }
+
+      .submit-action-row .btn-save-profile {
+        width: 100%;
+        justify-content: center;
+      }
+    }
+
+    .gates-system-directory-section {
+      padding: 20px 16px;
+
+      .gates-grid {
+        grid-template-columns: 1fr;
+      }
     }
   }
 }

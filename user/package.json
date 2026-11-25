@@ -3,14 +3,7 @@
   "version": "1.0.0",
   "description": "Unified React frontend and Express/MongoDB backend for PORTPASS Port Pass Management System",
   "dependencies": {
-    "bcryptjs": "^2.4.3",
     "bootstrap": "^5.3.3",
-    "cors": "^2.8.5",
-    "dotenv": "^16.4.5",
-    "express": "^4.19.2",
-    "jsonwebtoken": "^9.0.2",
-    "mongodb": "^6.8.0",
-    "mongoose": "^8.6.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-scripts": "^5.0.1"
@@ -18,8 +11,6 @@
   "scripts": {
     "start": "react-scripts start",
     "build": "react-scripts build",
-    "server": "node server.js",
-    "dev": "node server.js",
     "test": "react-scripts test",
     "eject": "react-scripts eject"
   },

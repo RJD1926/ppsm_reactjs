@@ -51,14 +51,15 @@ export default function Login() {
       if (response.ok && data.success) {
         setAlertType('success');
         setAlertMsg('Login successful! Redirecting to dashboard...');
-        
+
         // Save logged in state and JWT token
         localStorage.setItem("portpassLoggedIn", "true");
         localStorage.setItem("portpassToken", data.data?.token || "");
         localStorage.setItem("portpassUserEmail", data.data?.user?.email || email.trim());
         localStorage.setItem("portpassUserFullName", data.data?.user?.name || email.split('@')[0]);
-        localStorage.setItem("portpassVisitorId", data.data?.user?.id || data.data?.user?._id || "PPV-001");
-        
+        localStorage.setItem("portpassVisitorId", data.data?.user?.clientId || data.data?.user?.id || data.data?.user?._id || "PPV-001");
+        localStorage.setItem("portpassUserPhone", data.data?.user?.phone || "");
+
         // Redirect to dashboard after a short delay
         setTimeout(() => {
           window.location.href = "/dashboard";
@@ -69,7 +70,7 @@ export default function Login() {
       }
     } catch (error) {
       console.error('Backend connection failed:', error);
-      
+
       setAlertType('danger');
       setAlertMsg('Unable to connect to the PPMS server. Please try again.');
     } finally {
@@ -80,10 +81,10 @@ export default function Login() {
   return (
     <div className="d-flex flex-column min-vh-100">
       <Navbar />
-      
+
       <div className="container py-5 flex-grow-1 d-flex align-items-center">
         <div className="row justify-content-center align-items-stretch w-100 mx-0 mt-2">
-          
+
           {/* Left Column: Sunset Ship Image Panel with overlay */}
           <div className="col-lg-6 mb-4 mb-lg-0 px-0 rounded-start overflow-hidden shadow-lg d-none d-lg-block">
             <div className="image-panel-sunset" style={{ backgroundImage: "url('/images/port-sunset.jpg')" }}>
@@ -107,7 +108,7 @@ export default function Login() {
           {/* Right Column: White Login Form Card */}
           <div className="col-lg-6 px-0 d-flex align-items-center shadow-lg">
             <div className="card card-custom w-100 p-4 p-md-5 rounded-end border-0" style={{ borderTopLeftRadius: 0, borderBottomLeftRadius: 0 }}>
-              
+
               {/* Logo block header */}
               <div className="text-center">
                 <div className="form-logo-header">
@@ -124,7 +125,7 @@ export default function Login() {
               )}
 
               <form onSubmit={handleLogin} className="text-start mt-3">
-                
+
                 {/* Email Address Input */}
                 <div className="mb-3">
                   <label className="form-label fw-semibold text-navy-dark small">Email Address</label>

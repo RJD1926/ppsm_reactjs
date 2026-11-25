@@ -146,26 +146,45 @@ const getAdminDashboardStats = async () => {
     .sort('-createdAt')
     .limit(5);
 
+  const summary = {
+    totalClients,
+    activeClients,
+    totalPasses,
+    pendingRequests: passStatusMap.pending,
+    pendingPasses: passStatusMap.pending,
+    approvedPasses: passStatusMap.approved,
+    activeInside: passStatusMap.active,
+    usedPasses: passStatusMap.used,
+    rejectedPasses: passStatusMap.rejected,
+    cancelledPasses: passStatusMap.cancelled,
+    expiredPasses: passStatusMap.expired,
+    totalGuards,
+    activeGuards: totalGuards,
+    onDutyGuards,
+    totalGates,
+    openGates
+  };
+
+  const formattedWeekly = weeklyPassActivity.map((item) => ({
+    ...item,
+    day: item.name,
+    count: item.passes
+  }));
+
+  const formattedMonthly = monthlyClientData.map((item) => ({
+    ...item,
+    month: item.name,
+    count: item.clients
+  }));
+
   return {
-    metrics: {
-      totalClients,
-      activeClients,
-      totalPasses,
-      pendingRequests: passStatusMap.pending,
-      approvedPasses: passStatusMap.approved,
-      activeInside: passStatusMap.active,
-      usedPasses: passStatusMap.used,
-      rejectedPasses: passStatusMap.rejected,
-      cancelledPasses: passStatusMap.cancelled,
-      expiredPasses: passStatusMap.expired,
-      totalGuards,
-      onDutyGuards,
-      totalGates,
-      openGates
-    },
+    summary,
+    metrics: summary,
+    weeklyPassActivity: formattedWeekly,
+    monthlyClientData: formattedMonthly,
     charts: {
-      weeklyPassActivity,
-      monthlyClientData
+      weeklyPassActivity: formattedWeekly,
+      monthlyClientData: formattedMonthly
     },
     recentRequests
   };

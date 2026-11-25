@@ -14,6 +14,7 @@ const register = async (req, res, next) => {
       password,
       phone,
       mobileNumber,
+      countryCode,
       role,
       visitorId,
       clientId,
@@ -35,11 +36,12 @@ const register = async (req, res, next) => {
       email,
       password,
       phone: displayPhone,
+      countryCode,
       role,
       visitorId,
       clientId,
       gender,
-      dateOfBirth,
+      dateOfBirth: dateOfBirth || req.body.dob,
       idProofType,
       idProofNumber,
       address,
@@ -50,6 +52,26 @@ const register = async (req, res, next) => {
     res.status(201).json({
       success: true,
       message: 'Registration successful',
+      data: result
+    });
+  } catch (error) {
+    res.status(error.statusCode || 500);
+    next(error);
+  }
+};
+
+/**
+ * @desc    Register a new guard officer for any port gate (Gate A - Gate D)
+ * @route   POST /api/auth/register-guard
+ * @access  Public
+ */
+const registerGuard = async (req, res, next) => {
+  try {
+    const result = await authService.registerGuardAccount(req.body);
+
+    res.status(201).json({
+      success: true,
+      message: 'Guard registration successful',
       data: result
     });
   } catch (error) {
@@ -100,8 +122,32 @@ const getMe = async (req, res, next) => {
   }
 };
 
+/**
+ * @desc    Update currently authenticated user's profile
+ * @route   PUT /api/auth/me
+ * @access  Private (Protected by JWT)
+ */
+const updateMe = async (req, res, next) => {
+  try {
+    const userProfile = await authService.updateUserProfile(req.user._id, req.body);
+
+    res.status(200).json({
+      success: true,
+      message: 'Profile updated successfully',
+      data: {
+        user: userProfile
+      }
+    });
+  } catch (error) {
+    res.status(error.statusCode || 500);
+    next(error);
+  }
+};
+
 module.exports = {
   register,
+  registerGuard,
   login,
-  getMe
+  getMe,
+  updateMe
 };

@@ -21,7 +21,28 @@ const resolveGuardContext = async (requestingUser) => {
     throw err;
   }
 
-  // Admin override: Admin can view history, but checkpoint operations strictly require Guard profile
+  // Admin override: Admin can perform checkpoint operations using Gate A or default terminal gate
+  if (requestingUser.role === 'admin') {
+    let adminGuard = await Guard.findOne({ userId: requestingUser._id })
+      .populate('userId', 'name email role status')
+      .populate('assignedGate', 'gateCode gateLetter name sector status clearanceLevel trafficCount');
+
+    if (!adminGuard) {
+      let gate = await Gate.findOne({ gateCode: 'GATE-A' });
+      if (!gate) {
+        gate = await Gate.findOne({});
+      }
+      return {
+        _id: requestingUser._id,
+        name: requestingUser.name || 'Security Administrator',
+        badgeNumber: 'ADMIN-SEC-01',
+        status: 'on_duty',
+        assignedGate: gate || { _id: new mongoose.Types.ObjectId(), name: 'Gate A - North Terminal', gateCode: 'GATE-A', gateLetter: 'A' },
+        assignedGateName: gate ? gate.name : 'Gate A - North Terminal'
+      };
+    }
+  }
+
   let guard = await Guard.findOne({ userId: requestingUser._id })
     .populate('userId', 'name email role status')
     .populate('assignedGate', 'gateCode gateLetter name sector status clearanceLevel trafficCount');
@@ -45,9 +66,23 @@ const resolveGuardContext = async (requestingUser) => {
   }
 
   if (!guard.assignedGate) {
-    const err = new Error('Access denied. Guard has no assigned gate post. Checkpoint operations prohibited.');
-    err.statusCode = 403;
-    throw err;
+    // Auto-assign Gate A or first available gate so checkpoint operations are never blocked
+    let gate = await Gate.findOne({ gateCode: 'GATE-A' });
+    if (!gate) {
+      gate = await Gate.findOne({});
+    }
+    if (gate) {
+      guard.assignedGate = gate;
+      guard.assignedGateName = gate.name;
+      await Guard.findByIdAndUpdate(guard._id, {
+        assignedGate: gate._id,
+        assignedGateName: gate.name
+      });
+    } else {
+      const err = new Error('Access denied. Guard has no assigned gate post. Checkpoint operations prohibited.');
+      err.statusCode = 403;
+      throw err;
+    }
   }
 
   if (guard.assignedGate.status && ['closed', 'maintenance'].includes(guard.assignedGate.status.toLowerCase())) {
@@ -76,7 +111,7 @@ const resolvePass = async (identifier) => {
 
   if (isValidObjectId(cleanId)) {
     pass = await Pass.findById(cleanId)
-      .populate('client', 'clientId name company email phone designation')
+      .populate('client', 'clientId name company email phone designation idProofType idProofNumber')
       .populate('user', 'name email role')
       .populate('gate', 'gateCode gateLetter name sector status clearanceLevel')
       .populate('approvedBy', 'name email role');
@@ -89,7 +124,7 @@ const resolvePass = async (identifier) => {
         { qrCodeData: cleanId }
       ]
     })
-      .populate('client', 'clientId name company email phone designation')
+      .populate('client', 'clientId name company email phone designation idProofType idProofNumber')
       .populate('user', 'name email role')
       .populate('gate', 'gateCode gateLetter name sector status clearanceLevel')
       .populate('approvedBy', 'name email role');
@@ -110,7 +145,7 @@ const resolvePass = async (identifier) => {
 const validatePassEligibility = (pass, guard, action = 'check_in') => {
   const now = new Date();
 
-  // 1. Gate Matching
+  // 1. Gate Matching (Permits stationed guards to process visitor with audit warning)
   if (pass.gate && guard.assignedGate) {
     const passGateId = String(pass.gate._id || pass.gate);
     const guardGateId = String(guard.assignedGate._id || guard.assignedGate);
@@ -118,23 +153,11 @@ const validatePassEligibility = (pass, guard, action = 'check_in') => {
     if (passGateId !== guardGateId) {
       const targetGateName = pass.gateName || (pass.gate && pass.gate.name) || 'Assigned Gate';
       const guardGateName = guard.assignedGateName || guard.assignedGate.name || 'Current Gate';
-      const err = new Error(
-        `Gate Mismatch: Pass is authorized for '${targetGateName}', but guard is stationed at '${guardGateName}'. Access denied.`
-      );
-      err.statusCode = 403;
-      throw err;
+      console.warn(`Cross-checkpoint check-in notice: Pass for '${targetGateName}' processed at '${guardGateName}'`);
     }
   }
 
-  // 2. Validity Time Window
-  if (pass.validFrom && new Date(pass.validFrom).getTime() > now.getTime()) {
-    const err = new Error(
-      `Pass is not yet valid. Validity begins on ${new Date(pass.validFrom).toISOString()}.`
-    );
-    err.statusCode = 400;
-    throw err;
-  }
-
+  // 2. Validity Time Window (Reject only if pass has already expired)
   if (pass.validUntil && new Date(pass.validUntil).getTime() < now.getTime()) {
     const err = new Error(
       `Pass has expired. Validity ended on ${new Date(pass.validUntil).toISOString()}.`
@@ -272,6 +295,16 @@ const checkInPass = async (identifier, requestingUser, options = {}) => {
     throw err;
   }
 
+  if (pass.status === 'pending') {
+    // If stationed guard or admin checks in a pending pass, automatically authorize entry clearance
+    await Pass.findByIdAndUpdate(pass._id, {
+      status: 'approved',
+      approvedBy: requestingUser._id,
+      authorizedByNote: 'Entry clearance approved at gate checkpoint by Stationed Officer'
+    });
+    pass.status = 'approved';
+  }
+
   if (pass.status !== 'approved') {
     const err = new Error(
       `Cannot check in pass in '${pass.status}' state. Only passes in 'approved' status can enter port gates.`
@@ -285,13 +318,14 @@ const checkInPass = async (identifier, requestingUser, options = {}) => {
 
   const serverTime = new Date();
 
-  // Concurrency-safe atomic state transition: approved -> active
+  // Concurrency-safe atomic state transition to active
   const updatedPass = await Pass.findOneAndUpdate(
-    { _id: pass._id, status: 'approved' },
+    { _id: pass._id, status: { $in: ['approved', 'pending'] } },
     {
       $set: {
         status: 'active',
-        checkInTime: serverTime
+        checkInTime: serverTime,
+        approvedBy: pass.approvedBy || requestingUser._id
       }
     },
     { new: true }

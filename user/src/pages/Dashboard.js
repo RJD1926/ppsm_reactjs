@@ -1,20 +1,80 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Navbar from '../components/Navbar';
 import Logo from '../components/Logo';
 import { API_BASE_URL } from '../config/api';
+import {
+  ISD_CODES,
+  ID_PROOF_OPTIONS,
+  getIdProofConfig,
+  formatIdProofInput,
+  validateIdProofNumber,
+  normalizeIdProofType,
+  formatIdProofLabel,
+  formatPhoneInput,
+  validatePhoneNumber,
+  splitPhoneWithIsd
+} from '../utils/idProof';
+
+const getStatusBadgeClass = (status) => {
+  switch (String(status || '').toLowerCase()) {
+    case 'approved':
+      return 'bg-success';
+    case 'active':
+      return 'bg-primary';
+    case 'pending':
+      return 'bg-warning text-dark';
+    case 'used':
+      return 'bg-secondary';
+    case 'cancelled':
+      return 'bg-dark';
+    case 'rejected':
+    case 'expired':
+    default:
+      return 'bg-danger';
+  }
+};
+
+const getCardBorderClass = (status) => {
+  switch (String(status || '').toLowerCase()) {
+    case 'approved':
+      return 'border-success';
+    case 'active':
+      return 'border-primary';
+    case 'pending':
+      return 'border-warning';
+    case 'used':
+    case 'cancelled':
+      return 'border-secondary';
+    default:
+      return 'border-danger';
+  }
+};
+
+const DEFAULT_GATE_OPTIONS = [
+  { gateCode: 'GATE-A', name: 'Gate A - North Terminal' },
+  { gateCode: 'GATE-B', name: 'Gate B - South Container Hub' },
+  { gateCode: 'GATE-C', name: 'Gate C - East Bulk Cargo Pier' },
+  { gateCode: 'GATE-D', name: 'Gate D - West Customs & Agent Gate' }
+];
 
 export default function Dashboard() {
   const [userEmail, setUserEmail] = useState('');
   const [userName, setUserName] = useState('Visitor');
-  const [visitorId, setVisitorId] = useState('PPV-00000');
+  const [userPhone, setUserPhone] = useState('');
+  const [visitorId, setVisitorId] = useState('—');
+  const [clientProfile, setClientProfile] = useState(null);
   const [activeSection, setActiveSection] = useState('dashboard');
   const [passes, setPasses] = useState([]);
+  const [gates, setGates] = useState(DEFAULT_GATE_OPTIONS);
   const [selectedPass, setSelectedPass] = useState(null); // For modal view
-  
+  const [refreshing, setRefreshing] = useState(false);
+
   // Pass Form inputs
   const [passForm, setPassForm] = useState({
     visitorName: '',
     purpose: '',
+    passType: 'visitor',
+    gate: 'GATE-A',
     vehicleNumber: '',
     visitDate: '',
     visitTime: '',
@@ -22,6 +82,36 @@ export default function Dashboard() {
   });
 
   const [formAlert, setFormAlert] = useState(null);
+  const [profileForm, setProfileForm] = useState({
+    name: '',
+    countryCode: '+91',
+    phone: '',
+    company: '',
+    gender: 'male',
+    dateOfBirth: '',
+    idProofType: 'aadhaar',
+    idProofNumber: '',
+    address: ''
+  });
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [profileAlert, setProfileAlert] = useState(null);
+
+  const syncProfileFormState = useCallback((nameVal, phoneVal, clientObj) => {
+    const parsedPhone = splitPhoneWithIsd(phoneVal || (clientObj && clientObj.phone) || '');
+    const dobRaw = clientObj && clientObj.dateOfBirth ? String(clientObj.dateOfBirth) : '';
+    const dobStr = dobRaw ? dobRaw.split('T')[0] : '';
+    setProfileForm({
+      name: (clientObj && clientObj.name) || nameVal || '',
+      countryCode: parsedPhone.countryCode || '+91',
+      phone: parsedPhone.localNumber || '',
+      company: (clientObj && clientObj.company) || '',
+      gender: (clientObj && clientObj.gender) || 'male',
+      dateOfBirth: dobStr,
+      idProofType: normalizeIdProofType(clientObj && clientObj.idProofType) || 'aadhaar',
+      idProofNumber: (clientObj && clientObj.idProofNumber) || '',
+      address: (clientObj && clientObj.address) || ''
+    });
+  }, []);
 
   const handleLogout = () => {
     localStorage.removeItem("portpassLoggedIn");
@@ -29,16 +119,68 @@ export default function Dashboard() {
     localStorage.removeItem("portpassUserEmail");
     localStorage.removeItem("portpassUserFullName");
     localStorage.removeItem("portpassVisitorId");
+    localStorage.removeItem("portpassUserPhone");
     window.location.href = "/login";
   };
 
-  const fetchPasses = async () => {
+  const fetchGates = useCallback(async () => {
+    const token = localStorage.getItem("portpassToken");
+    if (!token) return;
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/gates`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      const data = await res.json();
+      if (res.ok && data.success && Array.isArray(data.data) && data.data.length > 0) {
+        setGates(data.data);
+      }
+    } catch (err) {
+      console.warn('Using default gate options:', err.message);
+    }
+  }, []);
+
+  const fetchProfile = useCallback(async () => {
+    const token = localStorage.getItem("portpassToken");
+    if (!token) return;
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/auth/me`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      const data = await res.json();
+      const userObj = data?.data?.user;
+      if (res.ok && data.success && userObj) {
+        const resolvedClientId = userObj.clientId || userObj.client?.clientId || '';
+        if (resolvedClientId) {
+          setVisitorId(resolvedClientId);
+          localStorage.setItem("portpassVisitorId", resolvedClientId);
+        }
+        if (userObj.name) {
+          setUserName(userObj.name);
+          localStorage.setItem("portpassUserFullName", userObj.name);
+        }
+        const resolvedPhone = userObj.phone || userObj.client?.phone || '';
+        if (resolvedPhone) {
+          setUserPhone(resolvedPhone);
+          localStorage.setItem("portpassUserPhone", resolvedPhone);
+        }
+        if (userObj.client) {
+          setClientProfile(userObj.client);
+        }
+        syncProfileFormState(userObj.name, resolvedPhone, userObj.client || null);
+      }
+    } catch (err) {
+      console.warn('Could not sync profile from backend:', err.message);
+    }
+  }, [syncProfileFormState]);
+
+  const fetchPasses = useCallback(async () => {
     const token = localStorage.getItem("portpassToken");
     if (!token) {
       handleLogout();
       return;
     }
 
+    setRefreshing(true);
     try {
       const res = await fetch(`${API_BASE_URL}/api/passes/my`, {
         headers: {
@@ -46,25 +188,31 @@ export default function Dashboard() {
         }
       });
       const data = await res.json();
-      
+
       if (res.ok && data.success && Array.isArray(data.data)) {
+        const storedVisitorId = localStorage.getItem("portpassVisitorId") || '—';
         const formatted = data.data.map((p) => ({
           id: p.passNumber || p.id || p._id,
           _id: p._id || p.id,
           passNumber: p.passNumber,
+          visitorId: (p.client && p.client.clientId) || storedVisitorId,
           visitorName: p.visitorName,
+          phone: p.phone || (p.client && p.client.phone) || '',
           purpose: p.purpose,
+          passType: p.passType ? p.passType.replace(/_/g, ' ').toUpperCase() : 'VISITOR',
           vehicleNumber: p.vehicleNumber || 'N/A',
           visitDate: p.visitDate ? String(p.visitDate).split('T')[0] : '',
           visitTime: p.visitDate ? new Date(p.visitDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '10:00 AM',
           duration: p.duration,
           destination: p.destination,
-          gateName: p.gateName,
+          gateName: p.gateName || (p.gate && p.gate.name) || 'Gate A - North Terminal',
+          idProofType: p.idProofType || (p.client && p.client.idProofType) || 'aadhaar',
+          idProofNumber: p.idProofNumber || (p.client && p.client.idProofNumber) || '',
           status: p.status ? p.status.charAt(0).toUpperCase() + p.status.slice(1).toLowerCase() : 'Pending',
-          checkInTime: p.checkInTime,
-          checkOutTime: p.checkOutTime,
+          checkInTime: p.checkInTime ? new Date(p.checkInTime).toLocaleString() : null,
+          checkOutTime: p.checkOutTime ? new Date(p.checkOutTime).toLocaleString() : null,
           authorizedBy: p.approvedBy ? (p.approvedBy.name || 'Admin') : null,
-          rejectReason: p.rejectReason,
+          rejectReason: p.rejectReason || '',
           createdAt: p.createdAt
         }));
         setPasses(formatted);
@@ -76,8 +224,10 @@ export default function Dashboard() {
       }
     } catch (err) {
       console.error('Could not fetch passes from backend API:', err);
+    } finally {
+      setRefreshing(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     // 1. Session check
@@ -103,10 +253,123 @@ export default function Dashboard() {
     if (storedId) {
       setVisitorId(storedId);
     }
+    const storedPhone = localStorage.getItem("portpassUserPhone");
+    if (storedPhone) {
+      setUserPhone(storedPhone);
+    }
+    syncProfileFormState(storedName || '', storedPhone || '', null);
 
-    // 2. Fetch passes from backend API
+    // 2. Fetch live profile, gates & passes from backend API
+    fetchProfile();
+    fetchGates();
     fetchPasses();
-  }, []);
+  }, [fetchProfile, fetchGates, fetchPasses, syncProfileFormState]);
+
+  const handleProfileFormChange = (e) => {
+    const { name, value } = e.target;
+    setProfileAlert(null);
+    setProfileForm((prev) => {
+      if (name === 'idProofType') {
+        return {
+          ...prev,
+          idProofType: value,
+          idProofNumber: formatIdProofInput(value, prev.idProofNumber)
+        };
+      }
+      if (name === 'idProofNumber') {
+        return {
+          ...prev,
+          idProofNumber: formatIdProofInput(prev.idProofType, value)
+        };
+      }
+      if (name === 'phone') {
+        return {
+          ...prev,
+          phone: formatPhoneInput(value)
+        };
+      }
+      return { ...prev, [name]: value };
+    });
+  };
+
+  const handleSaveProfile = async (e) => {
+    e.preventDefault();
+    setProfileAlert(null);
+
+    const trimmedName = (profileForm.name || '').trim();
+    if (!trimmedName) {
+      setProfileAlert({ type: 'danger', msg: 'Full name is required.' });
+      return;
+    }
+
+    const phoneError = validatePhoneNumber(profileForm.phone, true);
+    if (phoneError) {
+      setProfileAlert({ type: 'danger', msg: phoneError });
+      return;
+    }
+
+    const hasIdNum = Boolean(profileForm.idProofNumber && profileForm.idProofNumber.trim());
+    const idError = validateIdProofNumber(profileForm.idProofType, profileForm.idProofNumber, hasIdNum);
+    if (idError) {
+      setProfileAlert({ type: 'danger', msg: idError });
+      return;
+    }
+
+    const token = localStorage.getItem("portpassToken");
+    if (!token) {
+      handleLogout();
+      return;
+    }
+
+    setProfileSaving(true);
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/clients/me`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          name: trimmedName,
+          countryCode: profileForm.countryCode,
+          phone: formatPhoneInput(profileForm.phone),
+          company: (profileForm.company || '').trim(),
+          gender: profileForm.gender,
+          dateOfBirth: profileForm.dateOfBirth || null,
+          idProofType: normalizeIdProofType(profileForm.idProofType) || 'aadhaar',
+          idProofNumber: formatIdProofInput(profileForm.idProofType, profileForm.idProofNumber),
+          address: (profileForm.address || '').trim()
+        })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setProfileAlert({ type: 'danger', msg: data.message || 'Unable to save profile changes.' });
+        return;
+      }
+
+      const updatedClient = data.data || {};
+      const nextName = updatedClient.name || trimmedName;
+      const nextPhone = updatedClient.phone || `${profileForm.countryCode} ${formatPhoneInput(profileForm.phone)}`;
+      const nextClientId = updatedClient.clientId || visitorId;
+
+      setClientProfile(updatedClient);
+      setUserName(nextName);
+      setUserPhone(nextPhone);
+      if (nextClientId && nextClientId !== '—') {
+        setVisitorId(nextClientId);
+        localStorage.setItem("portpassVisitorId", nextClientId);
+      }
+      localStorage.setItem("portpassUserFullName", nextName);
+      localStorage.setItem("portpassUserPhone", nextPhone);
+
+      await fetchProfile();
+      setProfileAlert({ type: 'success', msg: 'Profile updated and saved to database successfully.' });
+    } catch (err) {
+      setProfileAlert({ type: 'danger', msg: 'Unable to reach server to save profile.' });
+    } finally {
+      setProfileSaving(false);
+    }
+  };
 
   // Form handle change
   const handleFormChange = (e) => {
@@ -138,6 +401,8 @@ export default function Dashboard() {
           body: JSON.stringify({
             visitorName: passForm.visitorName.trim(),
             purpose: passForm.purpose.trim(),
+            passType: passForm.passType,
+            gate: passForm.gate,
             vehicleNumber: passForm.vehicleNumber.trim(),
             visitDate: passForm.visitDate,
             visitTime: passForm.visitTime,
@@ -150,10 +415,12 @@ export default function Dashboard() {
         if (res.ok && data.success) {
           setFormAlert({ type: 'success', msg: `Gate Pass application submitted successfully! ID: ${data.data?.passNumber || data.data?.id}` });
           fetchPasses();
-          
+
           setPassForm({
             visitorName: userName,
             purpose: '',
+            passType: 'visitor',
+            gate: 'GATE-A',
             vehicleNumber: '',
             visitDate: '',
             visitTime: '',
@@ -176,6 +443,34 @@ export default function Dashboard() {
     }
   };
 
+  const handleCancelPass = async (pass) => {
+    const passId = pass._id || pass.id;
+    if (!window.confirm(`Cancel gate pass ${pass.id}?`)) return;
+    const token = localStorage.getItem("portpassToken");
+    if (!token) return;
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/passes/${passId}/cancel`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ reason: 'Cancelled by visitor from portal' })
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        await fetchPasses();
+        if (selectedPass && (selectedPass._id === passId || selectedPass.id === pass.id)) {
+          setSelectedPass(null);
+        }
+      } else {
+        alert(data.message || 'Unable to cancel pass.');
+      }
+    } catch (err) {
+      alert('Failed to cancel pass. Please try again.');
+    }
+  };
+
   // Calculate Metrics
   const totalCount = passes.length;
   const approvedCount = passes.filter(p => p.status === 'Approved' || p.status === 'Active').length;
@@ -187,7 +482,7 @@ export default function Dashboard() {
       <Navbar />
 
       <div className="dashboard-container">
-        
+
         {/* Left Sidebar */}
         <aside className="sidebar text-white d-flex flex-column justify-content-between">
           <div>
@@ -281,8 +576,8 @@ export default function Dashboard() {
               style={{ background: 'linear-gradient(135deg, #d62828 0%, #e76f51 100%)' }}
             >
               <svg width="16" height="16" fill="currentColor" className="bi bi-box-arrow-right me-2" viewBox="0 0 16 16">
-                <path fillRule="evenodd" d="M10 12.5a.5.5 0 0 1-.5.5h-8a.5.5 0 0 1-.5-.5v-9a.5.5 0 0 1 .5-.5h8a.5.5 0 0 1 .5.5v2a.5.5 0 0 0 1 0v-2A1.5 1.5 0 0 0 9.5 2h-8A1.5 1.5 0 0 0 0 3.5v9A1.5 1.5 0 0 0 1.5 14h8a1.5 1.5 0 0 0 1.5-1.5v-2a.5.5 0 0 0-1 0v2z"/>
-                <path fillRule="evenodd" d="M15.854 8.354a.5.5 0 0 0 0-.708l-3-3a.5.5 0 0 0-.708.708L14.293 7.5H5.5a.5.5 0 0 0 0 1h8.793l-2.147 2.146a.5.5 0 0 0 .708.708l3-3z"/>
+                <path fillRule="evenodd" d="M10 12.5a.5.5 0 0 1-.5.5h-8a.5.5 0 0 1-.5-.5v-9a.5.5 0 0 1 .5-.5h8a.5.5 0 0 1 .5.5v2a.5.5 0 0 0 1 0v-2A1.5 1.5 0 0 0 9.5 2h-8A1.5 1.5 0 0 0 0 3.5v9A1.5 1.5 0 0 0 1.5 14h8a1.5 1.5 0 0 0 1.5-1.5v-2a.5.5 0 0 0-1 0v2z" />
+                <path fillRule="evenodd" d="M15.854 8.354a.5.5 0 0 0 0-.708l-3-3a.5.5 0 0 0-.708.708L14.293 7.5H5.5a.5.5 0 0 0 0 1h8.793l-2.147 2.146a.5.5 0 0 0 .708.708l3-3z" />
               </svg>
               Logout
             </button>
@@ -291,7 +586,7 @@ export default function Dashboard() {
 
         {/* Main Content Area */}
         <main className="main-content">
-          
+
           {/* SECTION 1: DASHBOARD LANDING */}
           {activeSection === 'dashboard' && (
             <div>
@@ -382,20 +677,33 @@ export default function Dashboard() {
               {/* Recent Pass Requests Table */}
               <div className="card card-custom p-4 mb-4">
                 <div className="d-flex justify-content-between align-items-center mb-3">
-                  <h5 className="fw-bold text-navy-dark mb-0">Recent Pass Requests</h5>
-                  <button 
-                    onClick={() => setActiveSection('my_passes')} 
-                    className="btn btn-link text-cyan fw-bold text-decoration-none p-0 small"
-                  >
-                    View All &rarr;
-                  </button>
+                  <div className="d-flex align-items-center gap-2">
+                    <h5 className="fw-bold text-navy-dark mb-0">Recent Pass Requests</h5>
+                    <span className="badge bg-light text-navy-mid border">Visitor ID: {visitorId}</span>
+                  </div>
+                  <div className="d-flex align-items-center gap-3">
+                    <button
+                      onClick={fetchPasses}
+                      disabled={refreshing}
+                      className="btn btn-outline-secondary btn-sm px-2 py-1"
+                    >
+                      {refreshing ? 'Syncing...' : 'Refresh'}
+                    </button>
+                    <button
+                      onClick={() => setActiveSection('my_passes')}
+                      className="btn btn-link text-cyan fw-bold text-decoration-none p-0 small"
+                    >
+                      View All &rarr;
+                    </button>
+                  </div>
                 </div>
-                
+
                 <div className="table-responsive">
                   <table className="table table-custom table-hover mb-0">
                     <thead>
                       <tr>
                         <th>Pass ID</th>
+                        <th>Visitor ID</th>
                         <th>Visitor Name</th>
                         <th>Purpose of Visit</th>
                         <th>Status</th>
@@ -405,7 +713,7 @@ export default function Dashboard() {
                     <tbody>
                       {passes.length === 0 ? (
                         <tr>
-                          <td colSpan="5" className="text-center text-muted py-4">
+                          <td colSpan="6" className="text-center text-muted py-4">
                             No recent gate pass requests found. Click "Apply Pass" to create one.
                           </td>
                         </tr>
@@ -413,13 +721,11 @@ export default function Dashboard() {
                         passes.slice(0, 3).map((pass, idx) => (
                           <tr key={idx}>
                             <td className="fw-bold text-navy-mid">{pass.id}</td>
+                            <td><span className="badge bg-light text-dark border">{pass.visitorId}</span></td>
                             <td>{pass.visitorName}</td>
                             <td>{pass.purpose}</td>
                             <td>
-                              <span className={`badge ${
-                                pass.status === 'Approved' ? 'bg-success' : 
-                                pass.status === 'Pending' ? 'bg-warning text-dark' : 'bg-danger'
-                              }`}>
+                              <span className={`badge ${getStatusBadgeClass(pass.status)}`}>
                                 {pass.status.toUpperCase()}
                               </span>
                             </td>
@@ -464,7 +770,7 @@ export default function Dashboard() {
                   )}
 
                   <form onSubmit={handleApplyPass}>
-                    
+
                     <div className="mb-3">
                       <label className="form-label fw-semibold text-navy-dark small">Visitor Full Name</label>
                       <input
@@ -489,6 +795,40 @@ export default function Dashboard() {
                         placeholder="e.g. Container Inspection, Cargo Loading, Meeting"
                         required
                       />
+                    </div>
+
+                    <div className="row">
+                      <div className="col-md-6 mb-3">
+                        <label className="form-label fw-semibold text-navy-dark small">Pass Category</label>
+                        <select
+                          className="form-select"
+                          name="passType"
+                          value={passForm.passType}
+                          onChange={handleFormChange}
+                        >
+                          <option value="visitor">Visitor</option>
+                          <option value="contractor">Contractor</option>
+                          <option value="cargo_crew">Cargo Crew</option>
+                          <option value="official_inspector">Official Inspector</option>
+                          <option value="port_agent">Port Agent</option>
+                          <option value="day_visitor">Day Visitor</option>
+                        </select>
+                      </div>
+                      <div className="col-md-6 mb-3">
+                        <label className="form-label fw-semibold text-navy-dark small">Entry Port Gate</label>
+                        <select
+                          className="form-select"
+                          name="gate"
+                          value={passForm.gate}
+                          onChange={handleFormChange}
+                        >
+                          {gates.map((g) => (
+                            <option key={g.gateCode} value={g.gateCode}>
+                              {g.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
                     </div>
 
                     <div className="row">
@@ -558,17 +898,27 @@ export default function Dashboard() {
           {/* SECTION 3: MY PASSES */}
           {activeSection === 'my_passes' && (
             <div className="card card-custom p-4">
-              <div className="d-flex justify-content-between align-items-center mb-3">
+              <div className="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
                 <h4 className="fw-bold text-navy-dark mb-0">My Port Entry Passes</h4>
-                <span className="badge bg-navy-mid text-white px-3 py-2 fs-6 rounded-pill">Total: {totalCount}</span>
+                <div className="d-flex align-items-center gap-2">
+                  <button
+                    onClick={fetchPasses}
+                    disabled={refreshing}
+                    className="btn btn-outline-secondary btn-sm px-3"
+                  >
+                    {refreshing ? 'Refreshing...' : 'Refresh'}
+                  </button>
+                  <span className="badge bg-navy-mid text-white px-3 py-2 fs-6 rounded-pill">Total: {totalCount}</span>
+                </div>
               </div>
-              
+
               <div className="table-responsive">
                 <table className="table table-custom table-hover mb-0">
                   <thead>
                     <tr>
                       <th>Pass ID</th>
-                      <th>Visitor Name</th>
+                      <th>Visitor ID</th>
+                      <th>Entry Gate</th>
                       <th>Purpose</th>
                       <th>Validity</th>
                       <th>Visit Date / Time</th>
@@ -579,7 +929,7 @@ export default function Dashboard() {
                   <tbody>
                     {passes.length === 0 ? (
                       <tr>
-                        <td colSpan="7" className="text-center text-muted py-5">
+                        <td colSpan="8" className="text-center text-muted py-5">
                           No gate passes submitted yet. Use the 'Apply Pass' tab to submit a clearance request.
                         </td>
                       </tr>
@@ -587,25 +937,33 @@ export default function Dashboard() {
                       passes.map((pass, idx) => (
                         <tr key={idx}>
                           <td className="fw-bold text-navy-mid">{pass.id}</td>
-                          <td>{pass.visitorName}</td>
+                          <td><span className="badge bg-light text-dark border">{pass.visitorId}</span></td>
+                          <td>{pass.gateName}</td>
                           <td>{pass.purpose}</td>
                           <td>{pass.duration}</td>
                           <td>{pass.visitDate} ({pass.visitTime})</td>
                           <td>
-                            <span className={`badge ${
-                              pass.status === 'Approved' ? 'bg-success' : 
-                              pass.status === 'Pending' ? 'bg-warning text-dark' : 'bg-danger'
-                            }`}>
+                            <span className={`badge ${getStatusBadgeClass(pass.status)}`}>
                               {pass.status.toUpperCase()}
                             </span>
                           </td>
                           <td>
-                            <button
-                              onClick={() => setSelectedPass(pass)}
-                              className="btn btn-cyan btn-sm px-3"
-                            >
-                              View Pass
-                            </button>
+                            <div className="d-flex gap-2">
+                              <button
+                                onClick={() => setSelectedPass(pass)}
+                                className="btn btn-cyan btn-sm px-3"
+                              >
+                                View Pass
+                              </button>
+                              {(pass.status === 'Pending' || pass.status === 'Approved') && (
+                                <button
+                                  onClick={() => handleCancelPass(pass)}
+                                  className="btn btn-outline-danger btn-sm px-2"
+                                >
+                                  Cancel
+                                </button>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       ))
@@ -619,8 +977,17 @@ export default function Dashboard() {
           {/* SECTION 4: PASS STATUS */}
           {activeSection === 'status' && (
             <div className="card card-custom p-4">
-              <h4 className="fw-bold text-navy-dark mb-3">Port Pass Security Log Status</h4>
-              
+              <div className="d-flex justify-content-between align-items-center mb-3">
+                <h4 className="fw-bold text-navy-dark mb-0">Port Pass Security Log Status</h4>
+                <button
+                  onClick={fetchPasses}
+                  disabled={refreshing}
+                  className="btn btn-outline-secondary btn-sm px-3"
+                >
+                  {refreshing ? 'Refreshing...' : 'Refresh'}
+                </button>
+              </div>
+
               <div className="alert alert-info border-0 shadow-sm d-flex align-items-center mb-4">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="me-2 text-primary flex-shrink-0">
                   <circle cx="12" cy="12" r="10"></circle>
@@ -640,19 +1007,13 @@ export default function Dashboard() {
                 ) : (
                   passes.map((pass, idx) => (
                     <div className="col-md-6" key={idx}>
-                      <div className={`card h-100 p-4 border-2 ${
-                        pass.status === 'Approved' ? 'border-success' : 
-                        pass.status === 'Pending' ? 'border-warning' : 'border-danger'
-                      }`} style={{ background: '#fcfdff', borderRadius: '12px' }}>
+                      <div className={`card h-100 p-4 border-2 ${getCardBorderClass(pass.status)}`} style={{ background: '#fcfdff', borderRadius: '12px' }}>
                         <div className="d-flex justify-content-between mb-3">
                           <div>
-                            <span className="text-secondary small">REGISTER LOG</span>
+                            <span className="text-secondary small">VISITOR ID: {pass.visitorId}</span>
                             <h5 className="fw-bold text-navy-mid mb-0">{pass.id}</h5>
                           </div>
-                          <span className={`badge px-3 py-2 h-fit ${
-                            pass.status === 'Approved' ? 'bg-success' : 
-                            pass.status === 'Pending' ? 'bg-warning text-dark' : 'bg-danger'
-                          }`} style={{ alignSelf: 'center' }}>
+                          <span className={`badge px-3 py-2 h-fit ${getStatusBadgeClass(pass.status)}`} style={{ alignSelf: 'center' }}>
                             {pass.status.toUpperCase()}
                           </span>
                         </div>
@@ -663,16 +1024,16 @@ export default function Dashboard() {
                             <span className="fw-semibold text-navy-dark">{pass.visitorName}</span>
                           </div>
                           <div className="col-6">
+                            <span className="text-muted d-block small">Entry Gate</span>
+                            <span className="fw-semibold text-navy-dark">{pass.gateName}</span>
+                          </div>
+                          <div className="col-6">
                             <span className="text-muted d-block small">Vehicle Info</span>
                             <span className="fw-semibold text-navy-dark">{pass.vehicleNumber}</span>
                           </div>
                           <div className="col-6">
                             <span className="text-muted d-block small">Expected Visit</span>
                             <span className="fw-semibold text-navy-dark">{pass.visitDate}</span>
-                          </div>
-                          <div className="col-6">
-                            <span className="text-muted d-block small">Pass Type</span>
-                            <span className="fw-semibold text-navy-dark">{pass.duration}</span>
                           </div>
                         </div>
 
@@ -691,59 +1052,238 @@ export default function Dashboard() {
           )}
 
           {/* SECTION 5: PROFILE SETTINGS */}
-          {activeSection === 'profile' && (
-            <div className="row justify-content-center">
-              <div className="col-lg-8">
-                <div className="card card-custom p-4 p-md-5">
-                  <h4 className="fw-bold text-navy-dark mb-4">PORTPASS Visitor Profile</h4>
-                  
-                  <div className="text-center mb-4">
-                    <div className="p-3 bg-light rounded-circle d-inline-block border border-secondary shadow-sm mb-3">
-                      <svg width="60" height="60" fill="none" stroke="var(--navy-mid)" strokeWidth="1.5" viewBox="0 0 24 24">
-                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-                        <circle cx="12" cy="7" r="4" />
-                      </svg>
-                    </div>
-                    <h5 className="fw-bold mb-0 text-navy-dark">{userName}</h5>
-                    <span className="badge bg-secondary mt-1">{userEmail || 'visitor@portpass.com'}</span>
-                    <div className="mt-2"><span className="badge bg-info text-dark">ID: {visitorId}</span></div>
-                  </div>
-
-                  <div className="card bg-light border-0 p-4 rounded-4 mb-4 text-start">
-                    <div className="row g-3">
-                      <div className="col-sm-6">
-                        <span className="text-muted d-block small">Account Type</span>
-                        <span className="fw-semibold text-navy-mid">Visitor Clearing Portal</span>
+          {activeSection === 'profile' && (() => {
+            const idProofCfg = getIdProofConfig(profileForm.idProofType);
+            return (
+              <div className="row justify-content-center">
+                <div className="col-12 col-xl-9">
+                  <div className="card card-custom p-3 p-sm-4 p-md-5">
+                    <div className="d-flex flex-column flex-md-row align-items-center justify-content-between gap-3 pb-4 mb-4 border-bottom">
+                      <div className="d-flex flex-column flex-sm-row align-items-center gap-3 text-center text-sm-start">
+                        <div className="p-3 bg-light rounded-circle d-inline-flex align-items-center justify-content-center border border-secondary shadow-sm">
+                          <svg width="52" height="52" fill="none" stroke="var(--navy-mid)" strokeWidth="1.5" viewBox="0 0 24 24">
+                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                            <circle cx="12" cy="7" r="4" />
+                          </svg>
+                        </div>
+                        <div>
+                          <h4 className="fw-bold text-navy-dark mb-1">{userName}</h4>
+                          <div className="text-muted small mb-2">{userEmail || 'visitor@portpass.com'}</div>
+                          <div className="d-flex flex-wrap justify-content-center justify-content-sm-start gap-2">
+                            <span className="badge bg-info text-dark">ID: {visitorId}</span>
+                            <span className="badge bg-success">ACTIVE</span>
+                            <span className="badge bg-secondary">
+                              {formatIdProofLabel(profileForm.idProofType)}
+                            </span>
+                          </div>
+                        </div>
                       </div>
-                      <div className="col-sm-6">
-                        <span className="text-muted d-block small">Authorization Role</span>
-                        <span className="fw-semibold text-navy-mid">External Contractor</span>
-                      </div>
-                      <div className="col-sm-6">
-                        <span className="text-muted d-block small">Visitor ID Code</span>
-                        <span className="fw-semibold text-navy-mid">{visitorId}</span>
-                      </div>
-                      <div className="col-sm-6">
-                        <span className="text-muted d-block small">Access Status</span>
-                        <span className="badge bg-success px-3 py-1.5 mt-1 fs-7">ACTIVE</span>
-                      </div>
-                      <div className="col-sm-6">
-                        <span className="text-muted d-block small">Clearance Level</span>
-                        <span className="badge bg-cyan text-navy-dark px-3 py-1.5 mt-1 fs-7">READY</span>
+                      <div className="text-center text-md-end">
+                        <span className="text-muted d-block small">Registered Mobile</span>
+                        <span className="fw-semibold text-navy-mid">
+                          {userPhone || clientProfile?.phone || 'Not Provided'}
+                        </span>
                       </div>
                     </div>
-                  </div>
 
-                  <div className="text-start">
-                    <h5 className="fw-bold text-navy-dark small mb-3">Portal Security Statement</h5>
-                    <p className="text-muted small mb-0">
-                      As an authorized registered contractor on PORTPASS, your personal profile data is securely salted and compiled using scrypt cryptography algorithms. For verification demonstration purposes, your profile information can be simulated here. Any updates or changes in your credentials must be reported to the Harbor master.
-                    </p>
+                    {profileAlert && (
+                      <div
+                        className={`alert alert-${profileAlert.type} text-start py-2 px-3 mb-4`}
+                        role="alert"
+                      >
+                        {profileAlert.msg}
+                      </div>
+                    )}
+
+                    <form onSubmit={handleSaveProfile} className="text-start">
+                      <div className="row g-3">
+                        <div className="col-md-6">
+                          <label className="form-label small fw-bold text-navy-dark">
+                            Visitor ID (Auto-Assigned)
+                          </label>
+                          <input
+                            type="text"
+                            className="form-control bg-light text-muted"
+                            value={visitorId}
+                            readOnly
+                          />
+                        </div>
+
+                        <div className="col-md-6">
+                          <label className="form-label small fw-bold text-navy-dark">
+                            Email Address
+                          </label>
+                          <input
+                            type="email"
+                            className="form-control bg-light text-muted"
+                            value={userEmail}
+                            readOnly
+                          />
+                        </div>
+
+                        <div className="col-md-6">
+                          <label className="form-label small fw-bold text-navy-dark">
+                            Full Name *
+                          </label>
+                          <input
+                            type="text"
+                            name="name"
+                            className="form-control"
+                            value={profileForm.name}
+                            onChange={handleProfileFormChange}
+                            placeholder="Enter your full name"
+                            required
+                          />
+                        </div>
+
+                        <div className="col-md-6">
+                          <label className="form-label small fw-bold text-navy-dark">
+                            Mobile Number (ISD + 10 Digits) *
+                          </label>
+                          <div className="profile-isd-group d-flex gap-2">
+                            <select
+                              name="countryCode"
+                              aria-label="Country Calling Code"
+                              className="form-select profile-isd-select"
+                              value={profileForm.countryCode}
+                              onChange={handleProfileFormChange}
+                            >
+                              {ISD_CODES.map((isd) => (
+                                <option key={isd.code} value={isd.code}>
+                                  {isd.label}
+                                </option>
+                              ))}
+                            </select>
+                            <input
+                              type="tel"
+                              inputMode="numeric"
+                              maxLength={10}
+                              name="phone"
+                              className="form-control"
+                              value={profileForm.phone}
+                              onChange={handleProfileFormChange}
+                              placeholder="10-digit mobile"
+                              required
+                            />
+                          </div>
+                        </div>
+
+                        <div className="col-md-6">
+                          <label className="form-label small fw-bold text-navy-dark">
+                            Company / Organization
+                          </label>
+                          <input
+                            type="text"
+                            name="company"
+                            className="form-control"
+                            value={profileForm.company}
+                            onChange={handleProfileFormChange}
+                            placeholder="e.g. Port Logistics Partner"
+                          />
+                        </div>
+
+                        <div className="col-md-3 col-sm-6">
+                          <label className="form-label small fw-bold text-navy-dark">
+                            Gender
+                          </label>
+                          <select
+                            name="gender"
+                            className="form-select"
+                            value={profileForm.gender}
+                            onChange={handleProfileFormChange}
+                          >
+                            <option value="male">Male</option>
+                            <option value="female">Female</option>
+                            <option value="other">Other</option>
+                            <option value="prefer_not_to_say">Prefer not to say</option>
+                          </select>
+                        </div>
+
+                        <div className="col-md-3 col-sm-6">
+                          <label className="form-label small fw-bold text-navy-dark">
+                            Date of Birth
+                          </label>
+                          <input
+                            type="date"
+                            name="dateOfBirth"
+                            className="form-control"
+                            value={profileForm.dateOfBirth}
+                            onChange={handleProfileFormChange}
+                          />
+                        </div>
+
+                        <div className="col-md-6">
+                          <label className="form-label small fw-bold text-navy-dark">
+                            ID Proof Type
+                          </label>
+                          <select
+                            name="idProofType"
+                            className="form-select"
+                            value={profileForm.idProofType}
+                            onChange={handleProfileFormChange}
+                          >
+                            {ID_PROOF_OPTIONS.map((opt) => (
+                              <option key={opt.value} value={opt.value}>
+                                {opt.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="col-md-6">
+                          <label className="form-label small fw-bold text-navy-dark">
+                            ID Proof Number
+                          </label>
+                          <input
+                            type="text"
+                            name="idProofNumber"
+                            className="form-control"
+                            value={profileForm.idProofNumber}
+                            onChange={handleProfileFormChange}
+                            placeholder={idProofCfg.placeholder}
+                            maxLength={idProofCfg.maxLength}
+                          />
+                          <small className="text-muted">{idProofCfg.hint}</small>
+                        </div>
+
+                        <div className="col-12">
+                          <label className="form-label small fw-bold text-navy-dark">
+                            Address
+                          </label>
+                          <textarea
+                            name="address"
+                            rows="2"
+                            className="form-control"
+                            value={profileForm.address}
+                            onChange={handleProfileFormChange}
+                            placeholder="Enter home or company address"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="d-flex flex-column flex-sm-row justify-content-end gap-2 mt-4">
+                        <button
+                          type="button"
+                          className="btn btn-outline-secondary px-4 py-2"
+                          onClick={() => fetchProfile()}
+                          disabled={profileSaving}
+                        >
+                          Reset / Reload
+                        </button>
+                        <button
+                          type="submit"
+                          className="btn btn-cyan px-4 py-2 text-white fw-bold"
+                          disabled={profileSaving}
+                        >
+                          {profileSaving ? 'Saving Profile...' : 'Save Profile Changes'}
+                        </button>
+                      </div>
+                    </form>
                   </div>
                 </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
 
         </main>
       </div>
@@ -753,7 +1293,7 @@ export default function Dashboard() {
         <div className="modal show d-block" tabIndex="-1" style={{ backgroundColor: 'rgba(11, 19, 43, 0.85)' }} role="dialog">
           <div className="modal-dialog modal-dialog-centered">
             <div className="modal-content border-cyan border-2 rounded-4 shadow-lg overflow-hidden">
-              
+
               {/* Pass Header */}
               <div className="modal-header bg-navy-dark text-white border-bottom border-secondary p-3">
                 <Logo width={35} height={35} showText={true} textClass="text-cyan" />
@@ -769,12 +1309,14 @@ export default function Dashboard() {
               <div className="modal-body p-4 bg-white text-dark text-start">
                 <div className="text-center mb-3">
                   <span className="text-uppercase tracking-wider fw-bold text-muted small">Port Authority Entry Pass</span>
-                  <h4 className="fw-extrabold text-navy-dark mt-1 mb-2">{selectedPass.id}</h4>
-                  
-                  <span className={`badge px-3 py-2 fs-6 ${
-                    selectedPass.status === 'Approved' ? 'bg-success' : 
-                    selectedPass.status === 'Pending' ? 'bg-warning text-dark' : 'bg-danger'
-                  }`}>
+                  <h4 className="fw-extrabold text-navy-dark mt-1 mb-1">{selectedPass.id}</h4>
+                  <div className="mb-2">
+                    <span className="badge bg-light text-navy-mid border px-3 py-1">
+                      Visitor ID: {selectedPass.visitorId || visitorId}
+                    </span>
+                  </div>
+
+                  <span className={`badge px-3 py-2 fs-6 ${getStatusBadgeClass(selectedPass.status)}`}>
                     {selectedPass.status.toUpperCase()}
                   </span>
                 </div>
@@ -785,6 +1327,14 @@ export default function Dashboard() {
                   <div className="col-6">
                     <span className="text-muted d-block">VISITOR NAME</span>
                     <strong className="text-navy-mid">{selectedPass.visitorName}</strong>
+                  </div>
+                  <div className="col-6">
+                    <span className="text-muted d-block">ENTRY GATE</span>
+                    <strong className="text-navy-mid">{selectedPass.gateName}</strong>
+                  </div>
+                  <div className="col-6">
+                    <span className="text-muted d-block">PASS CATEGORY</span>
+                    <strong className="text-navy-mid">{selectedPass.passType || 'VISITOR'}</strong>
                   </div>
                   <div className="col-6">
                     <span className="text-muted d-block">VEHICLE NUMBER</span>
@@ -806,7 +1356,39 @@ export default function Dashboard() {
                     <span className="text-muted d-block">SCHEDULED TIME</span>
                     <strong className="text-navy-mid">{selectedPass.visitTime}</strong>
                   </div>
+                  {selectedPass.idProofNumber && (
+                    <div className="col-6">
+                      <span className="text-muted d-block">GOVT ID PROOF</span>
+                      <strong className="text-navy-mid">
+                        {formatIdProofLabel(selectedPass.idProofType)} — {selectedPass.idProofNumber}
+                      </strong>
+                    </div>
+                  )}
+                  {(selectedPass.phone || userPhone) && (
+                    <div className="col-6">
+                      <span className="text-muted d-block">CONTACT MOBILE</span>
+                      <strong className="text-navy-mid">{selectedPass.phone || userPhone}</strong>
+                    </div>
+                  )}
+                  {selectedPass.checkInTime && (
+                    <div className="col-6">
+                      <span className="text-muted d-block">CHECK-IN TIME</span>
+                      <strong className="text-success">{selectedPass.checkInTime}</strong>
+                    </div>
+                  )}
+                  {selectedPass.checkOutTime && (
+                    <div className="col-6">
+                      <span className="text-muted d-block">CHECK-OUT TIME</span>
+                      <strong className="text-secondary">{selectedPass.checkOutTime}</strong>
+                    </div>
+                  )}
                 </div>
+
+                {selectedPass.rejectReason && (
+                  <div className="alert alert-danger mt-3 mb-0 py-2 px-3 small">
+                    <strong>Rejection / Status Note:</strong> {selectedPass.rejectReason}
+                  </div>
+                )}
 
                 <hr className="border-secondary opacity-25" />
 
@@ -835,19 +1417,37 @@ export default function Dashboard() {
                 </div>
 
                 <div className="alert alert-warning text-center mt-3 mb-0 py-2 border-0 small" style={{ fontSize: '0.78rem' }}>
-                  <strong>NOTICE:</strong> Show this barcode at Harbor Gate 3 for screening.
+                  <strong>NOTICE:</strong> Show pass <strong>{selectedPass.id}</strong> and ID proof at <strong>{selectedPass.gateName}</strong> for checkpoint screening.
                 </div>
               </div>
 
               {/* Pass Footer */}
-              <div className="modal-footer bg-light justify-content-center p-2">
+              <div className="modal-footer bg-light justify-content-between p-2 px-3">
                 <button
                   type="button"
-                  className="btn btn-cyan btn-sm px-4 fw-bold"
-                  onClick={() => setSelectedPass(null)}
+                  className="btn btn-outline-secondary btn-sm px-3 fw-semibold"
+                  onClick={() => window.print()}
                 >
-                  Close Gate Pass
+                  Print Pass
                 </button>
+                <div className="d-flex gap-2">
+                  {(selectedPass.status === 'Pending' || selectedPass.status === 'Approved') && (
+                    <button
+                      type="button"
+                      className="btn btn-outline-danger btn-sm px-3"
+                      onClick={() => handleCancelPass(selectedPass)}
+                    >
+                      Cancel Pass
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn btn-cyan btn-sm px-4 fw-bold"
+                    onClick={() => setSelectedPass(null)}
+                  >
+                    Close
+                  </button>
+                </div>
               </div>
 
             </div>

@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { generateNextClientId } = require('../utils/clientValidation');
 
 const clientSchema = new mongoose.Schema(
   {
@@ -99,11 +100,10 @@ const clientSchema = new mongoose.Schema(
   }
 );
 
-// Auto-generate unique clientId (e.g. C-101) if not provided
+// Auto-generate unique sequential clientId (e.g. C-101, C-106) if not provided
 clientSchema.pre('validate', async function (next) {
   if (!this.clientId) {
-    const randomNum = Math.floor(100 + Math.random() * 900);
-    this.clientId = `C-${randomNum}`;
+    this.clientId = await generateNextClientId(this.constructor);
   }
   next();
 });

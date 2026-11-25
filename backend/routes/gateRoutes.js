@@ -8,7 +8,7 @@ router.use(protect);
 
 // Gates collection
 router.route('/')
-  .get(authorize('admin', 'guard'), gateController.getGates)
+  .get(authorize('admin', 'guard', 'visitor'), gateController.getGates)
   .post(authorize('admin'), gateController.createGate);
 
 // Gate status update (Admin only)
@@ -16,7 +16,7 @@ router.patch('/:id/status', authorize('admin'), gateController.updateGateStatus)
 
 // Individual gate by ID or gateCode
 router.route('/:id')
-  .get(authorize('admin', 'guard'), gateController.getGateById)
+  .get(authorize('admin', 'guard', 'visitor'), gateController.getGateById)
   .put(authorize('admin'), gateController.updateGate)
   .delete(authorize('admin'), gateController.deleteGate);
 

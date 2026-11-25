@@ -1,5 +1,5 @@
 /* _mixins.scss */
-@import 'variables';
+@use 'variables' as *;
 
 // Glassmorphism effect
 @mixin glass-panel {

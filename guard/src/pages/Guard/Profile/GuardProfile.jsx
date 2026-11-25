@@ -13,51 +13,83 @@ import {
   FiAward
 } from 'react-icons/fi';
 import { usePasses } from '../../../context/PassContext';
+import {
+  ID_PROOF_OPTIONS,
+  getIdProofConfig,
+  formatIdProofInput,
+  validateIdProofNumber,
+  normalizeIdProofType,
+  ISD_CODES,
+  formatPhoneInput,
+  validatePhoneNumber,
+  splitPhoneWithIsd
+} from '../../../utils/idProof';
 import './GuardProfile.scss';
+
+const DEFAULT_GATE_OPTIONS = [
+  { gateCode: 'GATE-A', name: 'Gate A - North Terminal' },
+  { gateCode: 'GATE-B', name: 'Gate B - South Container Hub' },
+  { gateCode: 'GATE-C', name: 'Gate C - East Bulk Cargo Pier' },
+  { gateCode: 'GATE-D', name: 'Gate D - West Customs & Agent Gate' }
+];
 
 const GuardProfile = () => {
   const {
     guardProfile,
     updateGuardProfile,
+    switchGuardAccount,
+    addToast,
     gates,
     currentUser,
     fetchGuardProfile,
-    fetchGates
+    fetchGates,
+    fetchGuardRoster
   } = usePasses();
+
+  const initialParsedPhone = splitPhoneWithIsd(guardProfile?.phone || currentUser?.phone || '+91 98240 55667');
 
   const [formData, setFormData] = useState({
     name: guardProfile?.name || currentUser?.name || 'Officer Arjun Rathod',
     email: guardProfile?.email || currentUser?.email || 'guard.arjun@portpass.port',
-    phone: guardProfile?.phone || currentUser?.phone || '+91 98240 55667',
+    countryCode: initialParsedPhone.countryCode,
+    phone: initialParsedPhone.localNumber,
     address: guardProfile?.address || currentUser?.address || 'Sector 4, Port Marine Staff Quarters, Gate A',
     assignedGate: guardProfile?.assignedGate || 'Gate A - North Terminal',
+    gateCode: guardProfile?.gateCode || 'GATE-A',
     badgeNumber: guardProfile?.badgeNumber || 'PP-SEC-101',
-    idProofType: guardProfile?.idProofType || 'Aadhaar Card',
-    idProofNumber: guardProfile?.idProofNumber || '987654321098',
+    idProofType: normalizeIdProofType(guardProfile?.idProofType) || 'aadhaar',
+    idProofNumber: guardProfile?.idProofNumber || '',
     joinedAt: guardProfile?.joinedAt || '2026-09-02 17:08:03',
     shift: guardProfile?.shift || 'Day Shift (06:00 - 18:00)',
     clearanceLevel: guardProfile?.clearanceLevel || 'Level 4 - High Security Maritime Access'
   });
 
   const [isSaving, setIsSaving] = useState(false);
+  const idProofCfg = getIdProofConfig(formData.idProofType);
 
   useEffect(() => {
     fetchGuardProfile();
     fetchGates();
-  }, [fetchGuardProfile, fetchGates]);
+    fetchGuardRoster();
+  }, [fetchGuardProfile, fetchGates, fetchGuardRoster]);
 
   useEffect(() => {
     if (guardProfile || currentUser) {
+      const resolvedPhone =
+        guardProfile?.phone !== undefined ? guardProfile.phone : (currentUser?.phone || '');
+      const parsedPhone = splitPhoneWithIsd(resolvedPhone);
       setFormData((prev) => ({
         ...prev,
         name: guardProfile?.name || currentUser?.name || prev.name,
         email: guardProfile?.email || currentUser?.email || prev.email,
-        phone: guardProfile?.phone || currentUser?.phone || prev.phone,
-        address: guardProfile?.address || currentUser?.address || prev.address,
+        countryCode: guardProfile?.phone !== undefined ? parsedPhone.countryCode : (parsedPhone.localNumber ? parsedPhone.countryCode : prev.countryCode),
+        phone: guardProfile?.phone !== undefined ? parsedPhone.localNumber : (parsedPhone.localNumber || prev.phone),
+        address: guardProfile?.address !== undefined ? guardProfile.address : (currentUser?.address || prev.address),
         assignedGate: guardProfile?.assignedGate || prev.assignedGate,
+        gateCode: guardProfile?.gateCode || prev.gateCode,
         badgeNumber: guardProfile?.badgeNumber || prev.badgeNumber,
-        idProofType: guardProfile?.idProofType || prev.idProofType,
-        idProofNumber: guardProfile?.idProofNumber || prev.idProofNumber,
+        idProofType: normalizeIdProofType(guardProfile?.idProofType) || prev.idProofType,
+        idProofNumber: guardProfile?.idProofNumber !== undefined ? guardProfile.idProofNumber : prev.idProofNumber,
         joinedAt: guardProfile?.joinedAt || prev.joinedAt,
         shift: guardProfile?.shift || prev.shift,
         clearanceLevel: guardProfile?.clearanceLevel || prev.clearanceLevel
@@ -67,17 +99,72 @@ const GuardProfile = () => {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
+    setFormData((prev) => {
+      if (name === 'idProofType') {
+        return {
+          ...prev,
+          idProofType: value,
+          idProofNumber: formatIdProofInput(value, prev.idProofNumber)
+        };
+      }
+      if (name === 'idProofNumber') {
+        return {
+          ...prev,
+          idProofNumber: formatIdProofInput(prev.idProofType, value)
+        };
+      }
+      if (name === 'phone') {
+        return {
+          ...prev,
+          phone: formatPhoneInput(value)
+        };
+      }
+      if (name === 'assignedGate') {
+        const matchedGate = (gates || []).find((g) => g.name === value);
+        return {
+          ...prev,
+          assignedGate: value,
+          gateCode: matchedGate?.gateCode || prev.gateCode
+        };
+      }
+      return { ...prev, [name]: value };
+    });
   };
 
   const handleSave = async (e) => {
     e.preventDefault();
+
+    const trimmedName = (formData.name || '').trim();
+    const trimmedEmail = (formData.email || '').trim().toLowerCase();
+    if (!trimmedName) {
+      addToast('error', 'Full name is required.', 'Invalid Name');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      addToast('error', 'Please enter a valid email address.', 'Invalid Email');
+      return;
+    }
+
+    const phoneError = validatePhoneNumber(formData.phone, true);
+    if (phoneError) {
+      addToast('error', phoneError, 'Invalid Phone Number');
+      return;
+    }
+
+    const hasIdNum = Boolean(formData.idProofNumber && formData.idProofNumber.trim());
+    const idError = validateIdProofNumber(formData.idProofType, formData.idProofNumber, hasIdNum);
+    if (idError) {
+      addToast('error', idError, 'Invalid ID Proof');
+      return;
+    }
+
     setIsSaving(true);
     await updateGuardProfile({
-      name: formData.name,
-      email: formData.email,
-      phone: formData.phone,
-      address: formData.address,
+      name: trimmedName,
+      email: trimmedEmail,
+      countryCode: formData.countryCode,
+      phone: formatPhoneInput(formData.phone),
+      address: (formData.address || '').trim(),
       assignedGate: formData.assignedGate,
       idProofType: formData.idProofType,
       idProofNumber: formData.idProofNumber,
@@ -205,14 +292,31 @@ const GuardProfile = () => {
 
             <div className="form-row-2">
               <div className="input-group">
-                <label>Phone Number</label>
-                <input
-                  type="tel"
-                  name="phone"
-                  value={formData.phone}
-                  onChange={handleChange}
-                  required
-                />
+                <label>Phone Number (ISD + 10 Digits)</label>
+                <div className="phone-isd-row">
+                  <select
+                    name="countryCode"
+                    className="isd-select"
+                    value={formData.countryCode}
+                    onChange={handleChange}
+                    aria-label="Country Calling Code"
+                  >
+                    {ISD_CODES.map((isd) => (
+                      <option key={isd.code} value={isd.code}>{isd.label}</option>
+                    ))}
+                  </select>
+                  <input
+                    type="tel"
+                    inputMode="numeric"
+                    maxLength={10}
+                    name="phone"
+                    className="phone-input"
+                    value={formData.phone}
+                    onChange={handleChange}
+                    placeholder="10-digit number"
+                    required
+                  />
+                </div>
               </div>
 
               <div className="input-group">
@@ -222,7 +326,6 @@ const GuardProfile = () => {
                   name="address"
                   value={formData.address}
                   onChange={handleChange}
-                  required
                 />
               </div>
             </div>
@@ -235,12 +338,11 @@ const GuardProfile = () => {
                   value={formData.assignedGate}
                   onChange={handleChange}
                 >
-                  <option value="Gate A - North Terminal">Gate A - North Terminal</option>
-                  <option value="Gate B - South Container Hub">Gate B - South Container Hub</option>
-                  <option value="Gate C - East Bulk Cargo Pier">Gate C - East Bulk Cargo Pier</option>
-                  <option value="Gate D - West Customs & Agent Gate">
-                    Gate D - West Customs & Agent Gate
-                  </option>
+                  {(Array.isArray(gates) && gates.length > 0 ? gates : DEFAULT_GATE_OPTIONS).map((g) => (
+                    <option key={g.gateCode || g.id || g.name} value={g.name}>
+                      {g.name}
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -266,10 +368,9 @@ const GuardProfile = () => {
                   value={formData.idProofType}
                   onChange={handleChange}
                 >
-                  <option value="Aadhaar Card">Aadhaar Card</option>
-                  <option value="Passport">Passport</option>
-                  <option value="Voter ID">Voter ID</option>
-                  <option value="Driving License">Driving License</option>
+                  {ID_PROOF_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                  ))}
                 </select>
               </div>
 
@@ -280,7 +381,8 @@ const GuardProfile = () => {
                   name="idProofNumber"
                   value={formData.idProofNumber}
                   onChange={handleChange}
-                  required
+                  placeholder={idProofCfg.placeholder}
+                  maxLength={idProofCfg.maxLength}
                 />
               </div>
             </div>
@@ -312,7 +414,9 @@ const GuardProfile = () => {
         <div className="gates-grid">
           {Array.isArray(gates) &&
             gates.map((g) => {
-              const isCurrentGate = String(formData.assignedGate || '').includes(g.gateLetter);
+              const isCurrentGate =
+                (formData.gateCode && g.gateCode === formData.gateCode) ||
+                g.name === formData.assignedGate;
 
               return (
                 <div
@@ -371,10 +475,20 @@ const GuardProfile = () => {
                     </div>
                   </div>
 
-                  {isCurrentGate && (
+                  {isCurrentGate ? (
                     <div className="current-post-banner">
                       <FiCheckCircle /> Your Current Station Post
                     </div>
+                  ) : (
+                    g.guardEmail && (
+                      <button
+                        type="button"
+                        className="btn-switch-gate"
+                        onClick={() => switchGuardAccount(g.guardEmail)}
+                      >
+                        Switch to Gate {g.gateLetter} Guard ({g.guardName})
+                      </button>
+                    )
                   )}
                 </div>
               );

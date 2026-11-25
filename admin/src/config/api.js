@@ -95,24 +95,27 @@ export const authApi = {
       method: 'POST',
       body: JSON.stringify({ email, password })
     });
-    if (res.token) {
-      setToken(res.token);
+    if (res.data && res.data.token) {
+      setToken(res.data.token);
     }
-    return res;
+    return res.data || res;
   },
 
   getMe: async () => {
-    return await apiFetch('/api/auth/me');
+    const res = await apiFetch('/api/auth/me');
+    return res.data || res;
+  },
+
+  updateMe: async (profileData) => {
+    const res = await apiFetch('/api/auth/me', {
+      method: 'PUT',
+      body: JSON.stringify(profileData)
+    });
+    return res.data || res;
   },
 
   logout: async () => {
-    try {
-      await apiFetch('/api/auth/logout', { method: 'POST' });
-    } catch {
-      // Ignore network errors on logout
-    } finally {
-      removeToken();
-    }
+    removeToken();
   }
 };
 

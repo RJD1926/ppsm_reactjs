@@ -2,12 +2,22 @@ import React, { useState } from 'react';
 import Navbar from '../components/Navbar';
 import Logo from '../components/Logo';
 import { API_BASE_URL } from '../config/api';
+import {
+  ID_PROOF_OPTIONS,
+  getIdProofConfig,
+  formatIdProofInput,
+  validateIdProofNumber,
+  ISD_CODES,
+  formatPhoneInput,
+  validatePhoneNumber
+} from '../utils/idProof';
 
 export default function Register() {
   const [formData, setFormData] = useState({
     visitorProfile: '',
-    visitorId: '',
+    company: '',
     email: '',
+    countryCode: '+91',
     mobileNumber: '',
     gender: '',
     dateOfBirth: '',
@@ -22,10 +32,31 @@ export default function Register() {
   const [alertType, setAlertType] = useState('danger');
   const [isLoading, setIsLoading] = useState(false);
 
+  const idProofCfg = getIdProofConfig(formData.idProofType);
+
   const handleChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value
+    const { name, value } = e.target;
+    setFormData((prev) => {
+      if (name === 'idProofType') {
+        return {
+          ...prev,
+          idProofType: value,
+          idProofNumber: formatIdProofInput(value, prev.idProofNumber)
+        };
+      }
+      if (name === 'idProofNumber') {
+        return {
+          ...prev,
+          idProofNumber: formatIdProofInput(prev.idProofType, value)
+        };
+      }
+      if (name === 'mobileNumber') {
+        return {
+          ...prev,
+          mobileNumber: formatPhoneInput(value)
+        };
+      }
+      return { ...prev, [name]: value };
     });
   };
 
@@ -37,12 +68,6 @@ export default function Register() {
     if (!formData.visitorProfile.trim()) {
       setAlertType('danger');
       setAlertMsg('Visitor Profile name is required.');
-      return;
-    }
-
-    if (!formData.visitorId.trim()) {
-      setAlertType('danger');
-      setAlertMsg('Visitor ID is required.');
       return;
     }
 
@@ -59,9 +84,10 @@ export default function Register() {
       return;
     }
 
-    if (!formData.mobileNumber.trim()) {
+    const phoneError = validatePhoneNumber(formData.mobileNumber, true);
+    if (phoneError) {
       setAlertType('danger');
-      setAlertMsg('Phone number is required.');
+      setAlertMsg(phoneError);
       return;
     }
 
@@ -77,15 +103,10 @@ export default function Register() {
       return;
     }
 
-    if (!formData.idProofType) {
+    const idError = validateIdProofNumber(formData.idProofType, formData.idProofNumber, true);
+    if (idError) {
       setAlertType('danger');
-      setAlertMsg('Please select an ID proof type.');
-      return;
-    }
-
-    if (!formData.idProofNumber.trim()) {
-      setAlertType('danger');
-      setAlertMsg('ID proof number is required.');
+      setAlertMsg(idError);
       return;
     }
 
@@ -117,31 +138,39 @@ export default function Register() {
           name: formData.visitorProfile.trim(),
           email: formData.email.trim(),
           password: formData.password,
+          countryCode: formData.countryCode,
           phone: formData.mobileNumber.trim(),
           role: 'visitor',
           gender: formData.gender,
-          dob: formData.dateOfBirth,
-          idProofType: (formData.idProofType || 'aadhaar').toLowerCase().replace(/[\s-]/g, '_'),
+          dateOfBirth: formData.dateOfBirth,
+          idProofType: formData.idProofType,
           idProofNumber: formData.idProofNumber.trim(),
           address: formData.address.trim(),
-          clientId: formData.visitorId.trim(),
-          company: 'Port Visiting Contractor'
+          company: formData.company.trim() || 'Port Visiting Contractor'
         })
       });
 
       const data = await response.json();
 
       if (response.ok && data.success) {
+        const assignedVisitorId = data.data?.user?.clientId || data.data?.client?.clientId || '';
         setAlertType('success');
-        setAlertMsg('Registration successful! Redirecting to login page...');
-        
-        localStorage.setItem("portpassUserFullName", formData.visitorProfile.trim());
-        localStorage.setItem("portpassVisitorId", formData.visitorId.trim());
+        setAlertMsg(
+          assignedVisitorId
+            ? `Registration successful! Your Visitor ID is ${assignedVisitorId}. Redirecting to login page...`
+            : 'Registration successful! Redirecting to login page...'
+        );
+
+        localStorage.setItem('portpassUserFullName', formData.visitorProfile.trim());
+        if (assignedVisitorId) {
+          localStorage.setItem('portpassVisitorId', assignedVisitorId);
+        }
 
         setFormData({
           visitorProfile: '',
-          visitorId: '',
+          company: '',
           email: '',
+          countryCode: '+91',
           mobileNumber: '',
           gender: '',
           dateOfBirth: '',
@@ -153,15 +182,15 @@ export default function Register() {
         });
 
         setTimeout(() => {
-          window.location.href = "/login";
-        }, 1500);
+          window.location.href = '/login';
+        }, 1800);
       } else {
         setAlertType('danger');
         setAlertMsg(data.message || 'Unable to complete registration. Please try again.');
       }
     } catch (error) {
       console.error('Registration API connection failed:', error);
-      
+
       setAlertType('danger');
       setAlertMsg('Unable to connect to the PPMS server. Please try again.');
     } finally {
@@ -238,17 +267,30 @@ export default function Register() {
                     />
                   </div>
 
-                  {/* Visitor ID */}
+                  {/* Auto-Generated Visitor ID Info */}
                   <div className="col-md-6 mb-3">
-                    <label className="form-label fw-semibold text-navy-dark small">Visitor ID *</label>
+                    <label className="form-label fw-semibold text-navy-dark small">
+                      Visitor ID <span className="badge bg-info text-dark ms-1">Auto-Generated</span>
+                    </label>
+                    <input
+                      type="text"
+                      className="form-control py-2 shadow-none bg-light text-muted fw-semibold"
+                      value="Assigned automatically on submit (e.g. C-106)"
+                      readOnly
+                      disabled
+                    />
+                  </div>
+
+                  {/* Company / Organization */}
+                  <div className="col-12 mb-3">
+                    <label className="form-label fw-semibold text-navy-dark small">Company / Organization (Optional)</label>
                     <input
                       type="text"
                       className="form-control py-2 shadow-none"
-                      name="visitorId"
-                      placeholder="e.g. PPV-10..."
-                      value={formData.visitorId}
+                      name="company"
+                      placeholder="e.g. Oceanic Stevedoring & Freight"
+                      value={formData.company}
                       onChange={handleChange}
-                      required
                     />
                   </div>
 
@@ -266,18 +308,37 @@ export default function Register() {
                     />
                   </div>
 
-                  {/* Phone Number */}
+                  {/* Phone Number with ISD Code */}
                   <div className="col-md-6 mb-3">
-                    <label className="form-label fw-semibold text-navy-dark small">Phone Number *</label>
-                    <input
-                      type="tel"
-                      className="form-control py-2 shadow-none"
-                      name="mobileNumber"
-                      placeholder="e.g. 9876543..."
-                      value={formData.mobileNumber}
-                      onChange={handleChange}
-                      required
-                    />
+                    <label className="form-label fw-semibold text-navy-dark small">Phone Number (ISD + 10 Digits) *</label>
+                    <div className="input-group">
+                      <select
+                        className="form-select py-2 shadow-none"
+                        name="countryCode"
+                        value={formData.countryCode}
+                        onChange={handleChange}
+                        style={{ maxWidth: '140px' }}
+                        aria-label="Country Calling Code"
+                      >
+                        {ISD_CODES.map((isd) => (
+                          <option key={isd.code} value={isd.code}>{isd.label}</option>
+                        ))}
+                      </select>
+                      <input
+                        type="tel"
+                        inputMode="numeric"
+                        maxLength={10}
+                        className="form-control py-2 shadow-none"
+                        name="mobileNumber"
+                        placeholder="10-digit number"
+                        value={formData.mobileNumber}
+                        onChange={handleChange}
+                        required
+                      />
+                    </div>
+                    <small className="text-muted d-block mt-1" style={{ fontSize: '0.76rem' }}>
+                      Enter 10 digits only (duplicate mobile numbers are not allowed)
+                    </small>
                   </div>
 
                   {/* Gender */}
@@ -322,12 +383,9 @@ export default function Register() {
                       required
                     >
                       <option value="">Select ID Type</option>
-                      <option value="Aadhaar">Aadhaar</option>
-                      <option value="Passport">Passport</option>
-                      <option value="Voter ID">Voter ID</option>
-                      <option value="Driving License">Driving License</option>
-                      <option value="PAN Card">PAN Card</option>
-                      <option value="Other">Other</option>
+                      {ID_PROOF_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>{opt.label}</option>
+                      ))}
                     </select>
                   </div>
 
@@ -338,11 +396,15 @@ export default function Register() {
                       type="text"
                       className="form-control py-2 shadow-none"
                       name="idProofNumber"
-                      placeholder="Enter ID card/proof number"
+                      placeholder={idProofCfg.placeholder}
+                      maxLength={idProofCfg.maxLength}
                       value={formData.idProofNumber}
                       onChange={handleChange}
                       required
                     />
+                    <small className="text-muted d-block mt-1" style={{ fontSize: '0.76rem' }}>
+                      {idProofCfg.hint}
+                    </small>
                   </div>
 
                   {/* Address */}

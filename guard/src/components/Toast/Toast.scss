@@ -1,4 +1,4 @@
-@import '../../styles/base/variables';
+@use '../../styles/base/variables' as *;
 
 .ppms-toast-container {
   position: fixed;

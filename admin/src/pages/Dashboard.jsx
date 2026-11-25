@@ -38,11 +38,12 @@ const Dashboard = () => {
     try {
       const res = await reportApi.getAdminDashboard();
       if (res && res.data) {
+        const payload = res.data;
         setDashboardStats({
-          summary: res.data.summary || {},
-          weeklyPassActivity: res.data.weeklyPassActivity || [],
-          monthlyClientData: res.data.monthlyClientData || [],
-          recentRequests: res.data.recentRequests || []
+          summary: payload.summary || payload.metrics || {},
+          weeklyPassActivity: payload.weeklyPassActivity || payload.charts?.weeklyPassActivity || [],
+          monthlyClientData: payload.monthlyClientData || payload.charts?.monthlyClientData || [],
+          recentRequests: payload.recentRequests || []
         });
       }
     } catch (err) {
@@ -60,8 +61,8 @@ const Dashboard = () => {
   // Format weekly chart data
   const passChartData = (dashboardStats.weeklyPassActivity && dashboardStats.weeklyPassActivity.length > 0)
     ? dashboardStats.weeklyPassActivity.map(item => ({
-        name: item.day || item.date,
-        passes: item.count || 0
+        name: item.name || item.day || item.date || '',
+        passes: item.passes ?? item.count ?? 0
       }))
     : [
         { name: 'Mon', passes: 0 },
@@ -76,8 +77,8 @@ const Dashboard = () => {
   // Format monthly chart data
   const clientChartData = (dashboardStats.monthlyClientData && dashboardStats.monthlyClientData.length > 0)
     ? dashboardStats.monthlyClientData.map(item => ({
-        name: item.month,
-        clients: item.count || 0
+        name: item.name || item.month || '',
+        clients: item.clients ?? item.count ?? 0
       }))
     : [
         { name: 'Jan', clients: 0 },
@@ -306,7 +307,7 @@ const Dashboard = () => {
               </p>
             </div>
             <div style={{ display: 'flex', gap: '0.5rem', border: '1px solid #e2e8f0', borderRadius: '4px', padding: '0.25rem', background: '#f8fafc' }}>
-              {['All', 'Pending', 'Approved', 'Rejected'].map((f) => (
+              {['All', 'Pending', 'Approved', 'Used', 'Rejected'].map((f) => (
                 <button 
                   key={f}
                   onClick={() => setFilter(f)}
@@ -349,7 +350,12 @@ const Dashboard = () => {
                       </td>
                     </motion.tr>
                   ) : (
-                    filteredRequests.map((row) => (
+                    filteredRequests.map((row) => {
+                      const s = (row.status || '').toLowerCase();
+                      const badgeBg = s === 'approved' ? '#dcfce7' : s === 'pending' ? '#fef3c7' : s === 'used' ? '#e0e7ff' : s === 'active' ? '#ccfbf1' : '#fee2e2';
+                      const badgeColor = s === 'approved' ? '#16a34a' : s === 'pending' ? '#d97706' : s === 'used' ? '#4338ca' : s === 'active' ? '#0f766e' : '#ef4444';
+
+                      return (
                       <motion.tr 
                         key={row.id}
                         initial={{ opacity: 0, x: -20 }}
@@ -389,19 +395,19 @@ const Dashboard = () => {
                           <span style={{ 
                             display: 'inline-flex', alignItems: 'center', gap: '0.5rem',
                             padding: '0.25rem 0.75rem', borderRadius: '9999px',
-                            background: row.status === 'Approved' ? '#dcfce7' : row.status === 'Pending' ? '#fef3c7' : '#fee2e2',
-                            color: row.status === 'Approved' ? '#16a34a' : row.status === 'Pending' ? '#d97706' : '#ef4444',
+                            background: badgeBg,
+                            color: badgeColor,
                             fontWeight: '600', fontSize: '0.85rem'
                           }}>
                             <span style={{ 
                               width: '6px', height: '6px', borderRadius: '50%', 
-                              background: row.status === 'Approved' ? '#16a34a' : row.status === 'Pending' ? '#d97706' : '#ef4444' 
+                              background: badgeColor 
                             }}></span>
                             {row.status}
                           </span>
                         </td>
                       </motion.tr>
-                    ))
+                    );})
                   )}
                 </AnimatePresence>
               </tbody>

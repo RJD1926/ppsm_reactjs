@@ -20,37 +20,85 @@ import {
 import BrandLogo from '../../components/BrandLogo/BrandLogo';
 import StatusBadge from '../../components/StatusBadge/StatusBadge';
 import { usePasses } from '../../context/PassContext';
+import { API_BASE_URL } from '../../config/api';
+import {
+  ID_PROOF_OPTIONS,
+  getIdProofConfig,
+  formatIdProofInput,
+  validateIdProofNumber,
+  formatIdProofLabel,
+  ISD_CODES,
+  formatPhoneInput,
+  validatePhoneNumber
+} from '../../utils/idProof';
 import './ClientRegister.scss';
 
 const ClientRegister = () => {
-  const { addToast, requestPass, passes, acceptPass, rejectPass, registerUser } = usePasses();
+  const { addToast, requestPass, addLocalPass, passes, acceptPass, rejectPass, registerUser } = usePasses();
   const navigate = useNavigate();
 
   const [formData, setFormData] = useState({
     registerAs: 'Visitor / Contractor',
-    fullName: 'Ghoghari Smit',
-    email: 'smit@gmail.com',
-    phone: '7894561230',
+    fullName: '',
+    email: '',
+    countryCode: '+91',
+    phone: '',
     gender: 'Male',
-    dob: '2003-06-09',
-    idProofType: 'Aadhaar Card',
-    idProofNumber: '121321321212',
+    dob: '2000-01-01',
+    idProofType: 'aadhaar',
+    idProofNumber: '',
     entryGate: 'Gate A - North Terminal',
-    address: 'Sector 2, Harbor Logistics Park',
+    address: '',
     password: '',
     confirmPassword: ''
   });
 
   const [createdPassNo, setCreatedPassNo] = useState(null);
+  const [assignedVisitorId, setAssignedVisitorId] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  const idProofCfg = getIdProofConfig(formData.idProofType);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
+    setFormData((prev) => {
+      if (name === 'idProofType') {
+        return {
+          ...prev,
+          idProofType: value,
+          idProofNumber: formatIdProofInput(value, prev.idProofNumber)
+        };
+      }
+      if (name === 'idProofNumber') {
+        return {
+          ...prev,
+          idProofNumber: formatIdProofInput(prev.idProofType, value)
+        };
+      }
+      if (name === 'phone') {
+        return {
+          ...prev,
+          phone: formatPhoneInput(value)
+        };
+      }
+      return { ...prev, [name]: value };
+    });
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    const phoneError = validatePhoneNumber(formData.phone, true);
+    if (phoneError) {
+      addToast('error', phoneError, 'Invalid Mobile Number');
+      return;
+    }
+
+    const idError = validateIdProofNumber(formData.idProofType, formData.idProofNumber, true);
+    if (idError) {
+      addToast('error', idError, 'Invalid ID Proof');
+      return;
+    }
 
     if (formData.password && formData.confirmPassword && formData.password !== formData.confirmPassword) {
       addToast('error', 'Passwords do not match.', 'Validation Error');
@@ -65,31 +113,70 @@ const ClientRegister = () => {
     try {
       // Save credentials via auth API
       const regResult = await registerUser(cleanFormData);
+      if (!regResult || !regResult.success) {
+        setSubmitting(false);
+        return;
+      }
 
-      // Create pass for the visitor with the chosen gate
-      const pass = requestPass({
-        visitorName: formData.fullName,
-        email: formData.email,
-        phone: formData.phone,
-        gender: formData.gender,
-        company:
-          formData.registerAs === 'Security Guard'
-            ? 'Port Security Department'
-            : 'Port Visiting Contractor',
-        purpose: 'Port Access, Inspection & Operations',
-        destination: 'Berth 1 - Main Container Terminal',
-        duration: '8 Hours',
-        vehicleNo: 'GJ-06-CD-4521',
-        idProofType: formData.idProofType,
-        idProofNumber: formData.idProofNumber,
-        gate: formData.entryGate || 'Gate A - North Terminal'
-      });
+      const generatedClientId =
+        regResult.data?.user?.clientId ||
+        regResult.data?.data?.user?.clientId ||
+        regResult.data?.client?.clientId ||
+        '';
+      setAssignedVisitorId(generatedClientId);
+
+      // Persist real Pass in MongoDB using the newly registered visitor's JWT token
+      const visitorToken = regResult.data?.token || regResult.data?.data?.token;
+      let issuedPassNo = null;
+
+      if (visitorToken) {
+        const passRes = await fetch(`${API_BASE_URL}/api/passes`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${visitorToken}`
+          },
+          body: JSON.stringify({
+            visitorName: formData.fullName,
+            purpose: 'Port Access, Inspection & Operations',
+            destination: 'Berth 1 - Main Container Terminal',
+            duration: '8 Hours',
+            vehicleNumber: 'GJ-06-CD-4521',
+            passType: 'visitor',
+            gate: formData.entryGate || 'Gate A - North Terminal'
+          })
+        });
+        const passJson = await passRes.json();
+        if (passRes.ok && passJson.success && passJson.data) {
+          const added = addLocalPass(passJson.data);
+          issuedPassNo = added?.passNo || passJson.data.passNumber;
+        }
+      }
+
+      if (!issuedPassNo) {
+        const pass = requestPass({
+          visitorId: generatedClientId,
+          visitorName: formData.fullName,
+          email: formData.email,
+          phone: `${formData.countryCode} ${formData.phone}`,
+          gender: formData.gender,
+          company: 'Port Visiting Contractor',
+          purpose: 'Port Access, Inspection & Operations',
+          destination: 'Berth 1 - Main Container Terminal',
+          duration: '8 Hours',
+          vehicleNo: 'GJ-06-CD-4521',
+          idProofType: formData.idProofType,
+          idProofNumber: formData.idProofNumber,
+          gate: formData.entryGate || 'Gate A - North Terminal'
+        });
+        issuedPassNo = pass.passNo;
+      }
 
       setSubmitting(false);
-      setCreatedPassNo(pass.passNo);
+      setCreatedPassNo(issuedPassNo);
       addToast(
         'success',
-        `Account registered & Pass ${pass.passNo} issued! Status: Pending Guard Gate Approval.`,
+        `Account registered${generatedClientId ? ` (Visitor ID: ${generatedClientId})` : ''} & Pass ${issuedPassNo} saved for ${formData.entryGate}!`,
         'Pass Generated'
       );
     } catch (err) {
@@ -149,7 +236,7 @@ const ClientRegister = () => {
             <div className="form-inner">
               <div className="form-header">
                 <h2>Registration</h2>
-                <p>Create your portal account</p>
+                <p>Create your portal account (Visitor ID is auto-generated on submit)</p>
               </div>
 
               <form onSubmit={handleSubmit} className="actual-registration-form">
@@ -167,7 +254,6 @@ const ClientRegister = () => {
                         required
                       >
                         <option value="Visitor / Contractor">Visitor / Contractor</option>
-                        <option value="Security Guard">Security Guard</option>
                         <option value="Port Agent">Port Agent</option>
                         <option value="Cargo Operator">Cargo Operator</option>
                       </select>
@@ -214,19 +300,44 @@ const ClientRegister = () => {
                 <div className="form-row-3">
                   <div className="input-field">
                     <label>
-                      Mobile Number <span className="req">*</span>
+                      Mobile Number (ISD + 10 Digits) <span className="req">*</span>
                     </label>
-                    <div className="input-wrap">
-                      <FiPhone className="input-icon" />
-                      <input
-                        type="tel"
-                        name="phone"
-                        value={formData.phone}
+                    <div style={{ display: 'flex', gap: '0.5rem' }}>
+                      <select
+                        name="countryCode"
+                        value={formData.countryCode}
                         onChange={handleChange}
-                        placeholder="7894561230"
-                        required
-                      />
+                        aria-label="Country Calling Code"
+                        style={{
+                          width: '125px',
+                          padding: '0.65rem 0.5rem',
+                          borderRadius: '8px',
+                          border: '1px solid #cbd5e1',
+                          background: '#fff',
+                          fontSize: '0.85rem'
+                        }}
+                      >
+                        {ISD_CODES.map((isd) => (
+                          <option key={isd.code} value={isd.code}>{isd.label}</option>
+                        ))}
+                      </select>
+                      <div className="input-wrap" style={{ flex: 1 }}>
+                        <FiPhone className="input-icon" />
+                        <input
+                          type="tel"
+                          inputMode="numeric"
+                          maxLength={10}
+                          name="phone"
+                          value={formData.phone}
+                          onChange={handleChange}
+                          placeholder="10-digit mobile"
+                          required
+                        />
+                      </div>
                     </div>
+                    <small style={{ color: '#64748b', fontSize: '0.73rem', marginTop: '0.25rem', display: 'block' }}>
+                      10 digits only (no duplicate numbers)
+                    </small>
                   </div>
 
                   <div className="input-field">
@@ -276,10 +387,9 @@ const ClientRegister = () => {
                         onChange={handleChange}
                         required
                       >
-                        <option value="Aadhaar Card">Aadhaar Card</option>
-                        <option value="Passport">Passport</option>
-                        <option value="Voter ID">Voter ID</option>
-                        <option value="Driving License">Driving License</option>
+                        {ID_PROOF_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>{opt.label}</option>
+                        ))}
                       </select>
                     </div>
                   </div>
@@ -295,10 +405,14 @@ const ClientRegister = () => {
                         name="idProofNumber"
                         value={formData.idProofNumber}
                         onChange={handleChange}
-                        placeholder="121321321212"
+                        placeholder={idProofCfg.placeholder}
+                        maxLength={idProofCfg.maxLength}
                         required
                       />
                     </div>
+                    <small style={{ color: '#64748b', fontSize: '0.75rem', marginTop: '0.25rem', display: 'block' }}>
+                      {idProofCfg.hint}
+                    </small>
                   </div>
                 </div>
 
@@ -424,6 +538,12 @@ const ClientRegister = () => {
                         <span className="lbl">Pass Number:</span>
                         <span className="val pass-no-val">{currentPass.passNo || currentPass.passNumber}</span>
                       </div>
+                      {(assignedVisitorId || currentPass.visitorId) && (
+                        <div className="meta-line">
+                          <span className="lbl">Visitor ID:</span>
+                          <span className="val pass-no-val">{assignedVisitorId || currentPass.visitorId}</span>
+                        </div>
+                      )}
                       <div className="meta-line">
                         <span className="lbl">Visitor Name:</span>
                         <span className="val">{currentPass.visitorName}</span>
@@ -435,7 +555,7 @@ const ClientRegister = () => {
                       <div className="meta-line">
                         <span className="lbl">ID Proof:</span>
                         <span className="val">
-                          {currentPass.idProofType} ({currentPass.idProofNumber})
+                          {formatIdProofLabel(currentPass.idProofType)} ({currentPass.idProofNumber})
                         </span>
                       </div>
                     </div>
@@ -492,12 +612,12 @@ const ClientRegister = () => {
                       )}
                       {currentPass.status === 'Approved' && (
                         <span className="status-confirmed approved">
-                          ✔ Pass Accepted & Approved by Security Guard at Gate A!
+                          ✔ Pass Accepted & Approved by Security Guard at {currentPass.gate || 'Assigned Gate'}!
                         </span>
                       )}
                       {currentPass.status === 'Rejected' && (
                         <span className="status-confirmed rejected">
-                          ✖ Pass Rejected by Security Guard at Gate A!
+                          ✖ Pass Rejected by Security Guard at {currentPass.gate || 'Assigned Gate'}!
                         </span>
                       )}
                     </div>
@@ -519,15 +639,18 @@ const ClientRegister = () => {
                   className="btn-register-another"
                   onClick={() => {
                     setCreatedPassNo(null);
+                    setAssignedVisitorId('');
                     setFormData({
                       registerAs: 'Visitor / Contractor',
                       fullName: '',
                       email: '',
+                      countryCode: '+91',
                       phone: '',
                       gender: 'Male',
                       dob: '2000-01-01',
-                      idProofType: 'Aadhaar Card',
+                      idProofType: 'aadhaar',
                       idProofNumber: '',
+                      entryGate: 'Gate A - North Terminal',
                       address: '',
                       password: '',
                       confirmPassword: ''

@@ -96,31 +96,38 @@ export const authApi = {
       method: 'POST',
       body: JSON.stringify({ email, password })
     });
-    if (res.token) {
-      setToken(res.token);
+    if (res.data && res.data.token) {
+      setToken(res.data.token);
     }
-    return res;
+    return res.data || res;
   },
 
   register: async (userData) => {
-    return await apiFetch('/api/auth/register', {
+    const res = await apiFetch('/api/auth/register', {
       method: 'POST',
       body: JSON.stringify(userData)
     });
+    return res.data || res;
+  },
+
+  registerGuard: async (guardData) => {
+    const res = await apiFetch('/api/auth/register-guard', {
+      method: 'POST',
+      body: JSON.stringify(guardData)
+    });
+    if (res.data && res.data.token) {
+      setToken(res.data.token);
+    }
+    return res.data || res;
   },
 
   getMe: async () => {
-    return await apiFetch('/api/auth/me');
+    const res = await apiFetch('/api/auth/me');
+    return res.data || res;
   },
 
   logout: async () => {
-    try {
-      await apiFetch('/api/auth/logout', { method: 'POST' });
-    } catch {
-      // Ignore network errors on logout
-    } finally {
-      removeToken();
-    }
+    removeToken();
   }
 };
 

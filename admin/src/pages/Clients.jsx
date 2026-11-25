@@ -7,6 +7,18 @@ import Button from '../components/Button/Button';
 import Toast from '../components/Toast/Toast';
 import Modal from '../components/Modal/Modal';
 import { clientApi } from '../config/api';
+import {
+  ID_PROOF_OPTIONS,
+  getIdProofConfig,
+  formatIdProofInput,
+  validateIdProofNumber,
+  formatIdProofLabel,
+  normalizeIdProofType,
+  ISD_CODES,
+  formatPhoneInput,
+  validatePhoneNumber,
+  splitPhoneWithIsd
+} from '../utils/idProof';
 
 const Clients = () => {
   const [toast, setToast] = useState({ message: '', type: '' });
@@ -21,15 +33,17 @@ const Clients = () => {
     name: '',
     company: '',
     email: '',
+    countryCode: '+91',
     phone: '',
     password: '',
-    idProofType: 'Aadhaar Card',
+    idProofType: 'aadhaar',
     idProofNumber: '',
     address: '',
     status: 'Active'
   });
 
   const [clients, setClients] = useState([]);
+  const idProofCfg = getIdProofConfig(formData.idProofType);
 
   const showToast = (message, type = 'success') => {
     setToast({ message, type });
@@ -80,13 +94,15 @@ const Clients = () => {
   const handleOpenModal = (client = null) => {
     if (client) {
       setEditingClient(client);
+      const parsedPhone = splitPhoneWithIsd(client.phone);
       setFormData({
         name: client.name,
         company: client.company,
         email: client.email,
-        phone: client.phone,
+        countryCode: parsedPhone.countryCode,
+        phone: parsedPhone.localNumber,
         password: '',
-        idProofType: client.idProofType || 'Aadhaar Card',
+        idProofType: normalizeIdProofType(client.idProofType) || 'aadhaar',
         idProofNumber: client.idProofNumber || '',
         address: client.address || '',
         status: client.status
@@ -97,9 +113,10 @@ const Clients = () => {
         name: '',
         company: '',
         email: '',
+        countryCode: '+91',
         phone: '',
         password: '',
-        idProofType: 'Aadhaar Card',
+        idProofType: 'aadhaar',
         idProofNumber: '',
         address: '',
         status: 'Active'
@@ -114,6 +131,20 @@ const Clients = () => {
       return;
     }
 
+    const hasPhone = Boolean(formData.phone && formData.phone.trim());
+    const phoneError = validatePhoneNumber(formData.phone, !editingClient || hasPhone);
+    if (phoneError) {
+      showToast(phoneError, 'error');
+      return;
+    }
+
+    const hasIdNum = Boolean(formData.idProofNumber && formData.idProofNumber.trim());
+    const idError = validateIdProofNumber(formData.idProofType, formData.idProofNumber, !editingClient || hasIdNum);
+    if (idError) {
+      showToast(idError, 'error');
+      return;
+    }
+
     setSaving(true);
     try {
       if (editingClient) {
@@ -121,7 +152,8 @@ const Clients = () => {
         const payload = {
           name: formData.name,
           company: formData.company,
-          phone: formData.phone,
+          countryCode: formData.countryCode,
+          phone: formatPhoneInput(formData.phone),
           idProofType: formData.idProofType,
           idProofNumber: formData.idProofNumber,
           address: formData.address
@@ -135,15 +167,16 @@ const Clients = () => {
 
         showToast('Client account updated successfully');
       } else {
-        // Create new client
+        // Create new client (clientId is auto-generated sequentially on backend)
         const payload = {
           name: formData.name,
           company: formData.company,
           email: formData.email,
-          phone: formData.phone || '+91 98765 00000',
+          countryCode: formData.countryCode,
+          phone: formatPhoneInput(formData.phone),
           password: formData.password || 'password123',
           idProofType: formData.idProofType,
-          idProofNumber: formData.idProofNumber || '123456789012',
+          idProofNumber: formData.idProofNumber.trim(),
           address: formData.address || 'Port Logistics Area'
         };
         await clientApi.createClient(payload);
@@ -193,6 +226,7 @@ const Clients = () => {
           <div style={{ display: 'flex', flexDirection: 'column' }}>
             <span style={{ fontWeight: '600', color: '#1e293b' }}>{row.name}</span>
             <span style={{ fontSize: '0.8rem', color: '#64748b' }}>{row.email}</span>
+            {row.phone && <span style={{ fontSize: '0.78rem', color: '#0284c7', fontWeight: '500' }}>{row.phone}</span>}
           </div>
         </div>
       )
@@ -213,6 +247,15 @@ const Clients = () => {
       )
     },
     { header: 'Affiliated Company', cell: (row) => <span style={{ color: '#334155', fontWeight: '500' }}>{row.company}</span> },
+    {
+      header: 'ID Proof',
+      cell: (row) => (
+        <div style={{ display: 'flex', flexDirection: 'column', fontSize: '0.82rem' }}>
+          <span style={{ fontWeight: '600', color: '#334155' }}>{formatIdProofLabel(row.idProofType)}</span>
+          <span style={{ color: '#64748b' }}>{row.idProofNumber || 'Not Provided'}</span>
+        </div>
+      )
+    },
     { 
       header: 'Account Status', 
       cell: (row) => (
@@ -370,6 +413,16 @@ const Clients = () => {
 
       <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={editingClient ? 'Edit Client Account' : 'Add New Client Account'}>
         <div className="form-group">
+          <label>Visitor / Client ID</label>
+          <input
+            type="text"
+            value={editingClient ? (editingClient.clientId || editingClient.id) : 'Auto-generated sequentially on save (e.g. C-106)'}
+            readOnly
+            disabled
+            style={{ background: '#f8fafc', color: '#64748b', fontWeight: 600 }}
+          />
+        </div>
+        <div className="form-group">
           <label>Representative Full Name *</label>
           <input 
             type="text" 
@@ -401,13 +454,68 @@ const Clients = () => {
           />
         </div>
         <div className="form-group">
-          <label>Phone Number</label>
-          <input 
-            type="tel" 
-            value={formData.phone} 
-            onChange={(e) => setFormData({...formData, phone: e.target.value})} 
-            placeholder="e.g. +91 98765 43210" 
+          <label>Phone Number (ISD + 10 Digits) {!editingClient ? '*' : ''}</label>
+          <div style={{ display: 'flex', gap: '0.5rem' }}>
+            <select
+              value={formData.countryCode}
+              onChange={(e) => setFormData({ ...formData, countryCode: e.target.value })}
+              style={{ width: '150px' }}
+              aria-label="Country Calling Code"
+            >
+              {ISD_CODES.map((isd) => (
+                <option key={isd.code} value={isd.code}>{isd.label}</option>
+              ))}
+            </select>
+            <input
+              type="tel"
+              inputMode="numeric"
+              maxLength={10}
+              value={formData.phone}
+              onChange={(e) => setFormData({ ...formData, phone: formatPhoneInput(e.target.value) })}
+              placeholder="10-digit mobile number"
+              required={!editingClient}
+              style={{ flex: 1 }}
+            />
+          </div>
+          <small style={{ color: '#64748b', fontSize: '0.78rem', display: 'block', marginTop: '0.25rem' }}>
+            10 digits only (duplicate phone numbers are blocked)
+          </small>
+        </div>
+        <div className="form-group">
+          <label>ID Proof Type *</label>
+          <select
+            value={formData.idProofType}
+            onChange={(e) =>
+              setFormData({
+                ...formData,
+                idProofType: e.target.value,
+                idProofNumber: formatIdProofInput(e.target.value, formData.idProofNumber)
+              })
+            }
+          >
+            {ID_PROOF_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>{opt.label}</option>
+            ))}
+          </select>
+        </div>
+        <div className="form-group">
+          <label>ID Proof Number {!editingClient ? '*' : ''}</label>
+          <input
+            type="text"
+            value={formData.idProofNumber}
+            onChange={(e) =>
+              setFormData({
+                ...formData,
+                idProofNumber: formatIdProofInput(formData.idProofType, e.target.value)
+              })
+            }
+            placeholder={idProofCfg.placeholder}
+            maxLength={idProofCfg.maxLength}
+            required={!editingClient}
           />
+          <small style={{ color: '#64748b', fontSize: '0.78rem', display: 'block', marginTop: '0.25rem' }}>
+            {idProofCfg.hint}
+          </small>
         </div>
         {!editingClient && (
           <div className="form-group">
